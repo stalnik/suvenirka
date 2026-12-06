@@ -1,5 +1,5 @@
 // Сохраняет страницу в телефоне: открывается мгновенно и без интернета, обновляется в фоне
-const C = 'suv-v1';
+const C = 'suv-v2';
 const CORE = ['./', './index.html', './manifest.json', './icon-192.jpg', './icon-512.jpg', './icon-180.jpg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
