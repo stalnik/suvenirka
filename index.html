@@ -347,7 +347,7 @@ function sim(a,b){const ca=a.split('|')[0],cb=b.split('|')[0];if(ca&&cb&&ca!==cb
 const sn=s=>String(s).toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'');
 const cellNum=v=>typeof v==='number'?v:typeof v==='string'&&/^\s*-?\d+([.,]\d+)?\s*$/.test(v)?parseFloat(v.replace(',','.')):null;
 const SECT=/^(открытки|значки|магниты|брелки|бирки|стикеры|стикерпаки|[её]лочные игрушки)$/i;
-function cleanName(raw){let s=String(raw).replace(/,?\s+красный трамвай\s*$/i,'').trim();const m=s.toLowerCase().replace(/ё/g,'е').match(TYPE_RE);if(m)s=s.slice(m[0].length);s=s.replace(/["«»“”]/g,'').replace(/\s+/g,' ').trim();return s.charAt(0).toUpperCase()+s.slice(1)}
+function cleanName(raw){let s=String(raw).replace(/,?\s+красный трамвай\s*$/i,'').trim();const m=s.toLowerCase().replace(/ё/g,'е').match(TYPE_RE);if(m&&!/[(а-яё]/.test(s.charAt(m[0].length)))s=s.slice(m[0].length);s=s.replace(/["«»“”]/g,'').replace(/\s+/g,' ').trim();return s.charAt(0).toUpperCase()+s.slice(1)}
 // rows — массив строк листа; берётся последний блок, где заполнено «Стало»/«Осталось»
 function parseSheet(rows,fileTime){
 const low=v=>typeof v==='string'?v.trim().toLowerCase():'';
@@ -362,10 +362,38 @@ if(!raw||SECT.test(raw)||/^итог/i.test(raw))continue;
 if(!r.some(v=>cellNum(v)!=null))continue;
 data.push({raw,code:h.code>=0&&r[h.code]!=null?String(r[h.code]).trim():'',was:cellNum(r[h.was]),now:cellNum(r[h.now])})}
 if(data.some(d=>d.now!=null&&!(d.now===0&&d.was==null)))best={h,data}});
-if(!best)return null;
+if(!best)return parseStock(rows,fileTime);
 const t=best.h.title,ds=t.match(/\d\d?\.\d\d?\.\d{2,4}/g)||[];let at=fileTime;
 if(ds.length&&!/-\s*$/.test(t)){const[d,m,y]=ds[ds.length-1].split('.').map(Number);at=new Date(y<100?2000+y:y,m-1,d,18).getTime()}
 return{label:t,at,rows:best.data.map(d=>({raw:d.raw,code:d.code,was:d.was,c:d.now!=null?Math.max(0,Math.round(d.now)):0}))}}
+// таблица остатков без «Было/Стало»: столбец «Количество», шапка может занимать несколько строк
+const QTY=/^(количество|кол-?\s?во|остаток|остатки|конечный остаток|в наличии|наличие)([\s,.(]|$)/;
+function parseStock(rows,fileTime){
+const low=v=>typeof v==='string'?v.trim().toLowerCase():'';
+const hi=rows.findIndex(r=>(r||[]).some(v=>QTY.test(low(v))));if(hi<0)return null;
+const qc=rows[hi].findIndex(v=>QTY.test(low(v)));
+const col=re=>{for(let i=hi;i>=Math.max(0,hi-3);i--){const j=(rows[i]||[]).findIndex(v=>re.test(low(v)));if(j>=0)return j}return -1};
+const code=col(/^штрих-?\s?код/),price=col(/^цена/),name=col(/^(номенклатура|наименование|название|товар)/),mark=code>=0?code:price,data=[];
+for(let i=hi+1;i<rows.length;i++){const r=rows[i]||[];
+let raw=name>=0?r[name]:r.find((v,j)=>j!==qc&&j!==code&&typeof v==='string'&&/[а-яa-z]{3}/i.test(v));
+raw=String(raw??'').replace(/\s+/g,' ').trim();
+if(!raw||SECT.test(raw)||/^(итог|всего)/i.test(raw))continue;
+const q=cellNum(r[qc]);
+if(mark>=0?(r[mark]==null||r[mark]===''):q==null)continue;
+data.push({raw,code:code>=0&&r[code]!=null?String(r[code]).trim():'',was:null,c:Math.max(0,Math.round(q||0))})}
+let at=fileTime,label='';
+for(const r of rows.slice(0,hi))for(const v of r||[]){const m=typeof v==='string'&&v.match(/(\d\d?)\.(\d\d?)\.(\d{4}|\d\d)/);if(m&&!label){label='остатки на '+m[0];at=Math.min(Date.now(),new Date(m[3]<100?2000+ +m[3]:+m[3],m[2]-1,+m[1],18).getTime())}}
+return{stock:true,label:label||'остатки',at,rows:data}}
+const CATRE=[[/открытк/,'Открытки'],[/знач(о|е)?к/,'Значки'],[/магнит/,'Магниты'],[/брел/,'Брелки'],[/бирк/,'Бирки'],[/елочн/,'Ёлочные игрушки'],[/стикер/,'Стикерпаки']];
+const catOf=raw=>{const t=nameKey(raw),x=CATRE.find(c=>c[0].test(t.split('|')[1]));return t.split('|')[0]||(x?x[1]:'')};
+const mat=k=>/смол|эпокси/.test(k)?'e':/дерев/.test(k)?'d':/(^|[ |])мет(алл\S*)?( |$)/.test(k)?'m':'';
+const noMat=k=>k.split('|')[0]+'|'+k.split('|')[1].split(' ').filter(w=>!/^(дерев|смол|эпокси|металл|мет$|со$)/.test(w)).join(' ');
+function matchStock(r,al){
+for(const k of [r.code&&'#'+r.code,r.key])if(k&&byId(al.get(k)))return{id:al.get(k),how:'alias'};
+const rk=catOf(r.raw)+'|'+r.key.split('|')[1],m=mat(rk);
+const sc=items.map(i=>{const k=nameKey(i.name,i.cat);if(k===r.key)return[i.id,2];const v=sim(noMat(rk),noMat(k)),m2=mat(k);return[i.id,v?Math.max(.01,v+(m&&m2?(m===m2?.1:-.25):0)):0]}).sort((a,b)=>b[1]-a[1]);
+const a=sc[0],b=sc[1],tie=a&&b&&b[1]>=a[1];
+return{id:a&&a[1]>=.34&&!tie?a[0]:'',how:a&&a[1]===2&&!tie?'exact':'guess',sc}}
 function matchRow(r,al){
 if(r.code&&byId(al.get('#'+r.code)))return{id:al.get('#'+r.code),how:'alias'};
 if(byId(al.get(r.key)))return{id:al.get(r.key),how:'alias'};
@@ -377,21 +405,22 @@ function guessStore(sheet,al){const a=sn(sheet);if(stores.includes(al.get('@'+a)
 /* ---------- отчёт магазина: загрузка и проверка ---------- */
 function loadLib(src,name){return new Promise((ok,no)=>{if(window[name])return ok();const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>no(new Error('Не загрузилось — нужен интернет'));document.head.appendChild(sc)})}
 function openImport(){
-openSheet(`<h2>Отчёт магазина</h2><div class="sub" id="isub">Выберите файл Excel от магазина. Приложение возьмёт последние посчитанные остатки, посчитает продажи и покажет всё перед записью.</div><label class="btn in" for="rf">Выбрать файл</label><input type="file" id="rf" accept=".xlsx,.xls,.csv" hidden><button class="full" id="cx">Отмена</button>`);
+openSheet(`<h2>Отчёт магазина</h2><div class="sub" id="isub">Выберите файл Excel от магазина — отчёт «Было / Стало» или таблицу остатков с «Количеством». Перед записью всё можно проверить.</div><label class="btn in" for="rf">Выбрать файл</label><input type="file" id="rf" accept=".xlsx,.xls,.csv" hidden><button class="full" id="cx">Отмена</button>`);
 $('#cx').onclick=close;
 $('#rf').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#isub').textContent='Читаю файл…';
 try{await loadLib('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js','XLSX');
 const wb=XLSX.read(await f.arrayBuffer()),res=[],al=new Map(aliases);
-wb.SheetNames.forEach(n=>{const p=parseSheet(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}),f.lastModified||Date.now());if(p&&p.rows.length)res.push(Object.assign(p,{sheet:n,store:guessStore(n,al)}))});
-if(!res.length)throw new Error('В файле нет столбцов «Было» и «Стало» / «Осталось»');
+wb.SheetNames.forEach(n=>{const p=parseSheet(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}),f.lastModified||Date.now());if(p&&p.rows.length){const src=/^(лист|sheet|tdsheet)[\s_]*\d*$/i.test(n.trim())?f.name.replace(/\.\w+$/,'').replace(/[\d().]+/g,' ').trim()||n:n;res.push(Object.assign(p,{sheet:src,store:guessStore(src,al)}))}});
+if(!res.length)throw new Error('В файле нет столбцов «Было» и «Стало» / «Осталось» или «Количество»');
 reviewImport(res)}catch(er){$('#isub').textContent=er.message}}}
 function reviewImport(res){
 const al=new Map(aliases);
-res.forEach(p=>p.rows.forEach(r=>{r.key=nameKey(r.raw);const m=matchRow(r,al);r.id=m.id;r.how=m.how;r.sc=m.sc}));
+res.forEach(p=>p.rows.forEach(r=>{r.key=nameKey(r.raw);const m=(p.stock?matchStock:matchRow)(r,al);r.id=m.id;r.how=m.how;r.sc=m.sc}));
 const opts=(r)=>{const top=(r.sc||[]).filter(x=>x[1]>0).slice(0,6).map(x=>x[0]),rest=[...items].sort(byCat).map(i=>i.id).filter(id=>!top.includes(id));
 const o=id=>{const i=byId(id);return `<option value="${esc(id)}"${id===r.id?' selected':''}>${esc(i.name)} · ${esc(i.cat||'')}</option>`};
 return `<option value="">— пропустить —</option><option value="+new"${r.id==='+new'?' selected':''}>＋ Новый товар «${esc(cleanName(r.raw))}»</option>${top.length?`<optgroup label="Похожие">${top.map(o).join('')}</optgroup>`:''}<optgroup label="Все товары">${rest.map(o).join('')}</optgroup>`};
-const draw=si=>{const p=res[si],box=sh.querySelector(`[data-isl="${si}"]`);if(!p.store){box.innerHTML='<div class="sub">Этот лист пропускается</div>';return}
+const absent=p=>{const has=new Set(p.rows.map(r=>r.id));return sst.filter(x=>x.store===p.store&&x.qty>0&&!has.has(x.id))};
+const draw=si=>{const p=res[si],box=sh.querySelector(`[data-isl="${si}"]`);if(!p.store){box.innerHTML='<div class="sub">'+(p.stock?'Прочитано '+p.rows.length+' поз., '+p.rows.reduce((s,r)=>s+r.c,0)+' шт. Выберите магазин выше.':'Этот лист пропускается')+'</div>';return}
 const agg={};p.rows.forEach(r=>{if(r.id&&r.id!=='+new')agg[r.id]=(agg[r.id]||0)+r.c});
 let h='',same=0;const shown=new Set();
 p.rows.forEach((r,ri)=>{const ask=r.how==='guess'||r.how==='manual';
@@ -403,18 +432,27 @@ if(!ask&&!d){same++;return}
 const eff=!r.id?'<small>не загружается</small>':r.id==='+new'?`<small>новый · в магазине ${c}</small>`:d<0?`<b style="color:var(--red)">продано ${-d}</b><small>было ${prev} → ${c}</small>`:d>0?`<b>+${d}</b><small>было ${prev} → ${c}</small>`:`<small>без изменений (${c})</small>`;
 h+=ask?`<div class="dr"><span><span style="color:var(--amb)">${r.id?'Проверьте':'Не распознан'}:</span> ${esc(r.raw)}<select data-ir="${si}:${ri}" aria-label="Какой это товар">${opts(r)}</select></span><span class="col">${eff}</span></div>`
 :`<div class="dr"><span>${esc(byId(r.id).name)}<small>${esc(r.raw)}</small></span><span class="col">${eff}</span></div>`});
-box.innerHTML=(h||'<div class="sub">Изменений нет</div>')+(same?`<div class="sub">Без изменений: ${same} поз.</div>`:'');
+const left=p.rows.filter(r=>!r.id&&r.c&&r.how!=='manual').length,gone=p.stock?absent(p):[];
+box.innerHTML=(p.stock?`<div class="sub">В таблице ${p.rows.length} поз., ${p.rows.reduce((s,r)=>s+r.c,0)} шт.</div>`:'')+(p.stock&&left?`<button class="full" data-inew="${si}">Нераспознанные (${left}) — добавить как новые товары</button>`:'')+(h||'<div class="sub">Изменений нет</div>')+(same?`<div class="sub">Без изменений: ${same} поз.</div>`:'')+(gone.length?`<label class="dr" style="grid-template-columns:minmax(0,1fr) 28px"><span>Нет в таблице: ${gone.length} поз. Отметьте, если они закончились, — запишутся как проданные<small>${gone.map(x=>esc(x.name)+' — '+x.qty).join(', ')}</small></span><input type="checkbox" data-igone="${si}" style="width:24px;min-height:24px"${p.zero?' checked':''}></label>`:'');
+box.querySelectorAll('[data-inew]').forEach(b=>b.onclick=()=>{p.rows.forEach(r=>{if(!r.id&&r.c&&r.how!=='manual'){r.id='+new';r.how='manual'}});draw(si)});
+box.querySelectorAll('[data-igone]').forEach(b=>b.onchange=()=>p.zero=b.checked);
 box.querySelectorAll('[data-ir]').forEach(s=>s.onchange=()=>{const[a,b]=s.dataset.ir.split(':').map(Number),r=res[a].rows[b];r.id=s.value;r.how='manual';draw(a)})};
-openSheet(`<h2>Проверьте отчёт</h2><div class="sub">Продано = было у нас − осталось по отчёту. Выберите товар там, где написано «проверьте» или «не распознан» — приложение запомнит название.</div>${res.map((p,si)=>`<div class="cat">Лист «${esc(p.sheet)}»${p.label?' · '+esc(p.label):''}</div><select data-ist="${si}" aria-label="Магазин для листа"><option value="">— не загружать —</option>${stores.map(s=>`<option${s===p.store?' selected':''}>${esc(s)}</option>`).join('')}</select><div class="dl" data-isl="${si}"></div>`).join('')}<button class="in full" id="impGo">Записать</button><button class="full" id="cx">Отмена</button>`);
+openSheet(`<h2>Проверьте отчёт</h2><div class="sub">${res.some(p=>p.stock)?'Количество из таблицы станет остатком в магазине. Если было больше — разница запишется как продажи.':'Продано = было у нас − осталось по отчёту.'} Выберите товар там, где написано «проверьте» или «не распознан» — приложение запомнит название.</div>${res.map((p,si)=>`<div class="cat">Лист «${esc(p.sheet)}»${p.label?' · '+esc(p.label):''}</div><select data-ist="${si}" aria-label="Магазин для листа"><option value="">${p.stock?'— выберите магазин —':'— не загружать —'}</option><option value="+new">＋ Новый магазин…</option>${stores.map(s=>`<option${s===p.store?' selected':''}>${esc(s)}</option>`).join('')}</select><div class="dl" data-isl="${si}"></div>`).join('')}<button class="in full" id="impGo">Записать</button><button class="full" id="cx">Отмена</button>`);
 res.forEach((p,si)=>draw(si));
-sh.querySelectorAll('[data-ist]').forEach(s=>s.onchange=()=>{res[+s.dataset.ist].store=s.value;draw(+s.dataset.ist)});
+sh.querySelectorAll('[data-ist]').forEach(s=>s.onchange=()=>{const p=res[+s.dataset.ist];if(s.value==='+new'){const n=(prompt('Название магазина')||'').replace(/['"]/g,'').trim();if(n&&![...s.options].some(o=>o.value===n))s.add(new Option(n,n));s.value=n}p.store=s.value;p.zero=false;draw(+s.dataset.ist)});
 $('#cx').onclick=close;
-$('#impGo').onclick=()=>{let n=0;
-res.forEach(p=>{if(!p.store)return;const agg={},news=[],als=[],k='@'+sn(p.sheet);
+$('#impGo').onclick=e=>{let n=0;const b=e.currentTarget;
+if(!res.some(p=>p.store))return toast('Выберите магазин');
+const skip=res.reduce((s,p)=>s+(p.stock&&p.store?p.rows.filter(r=>!r.id&&r.c&&r.how!=='manual').length:0),0);
+if(skip&&b.dataset.sure!==String(skip)){b.dataset.sure=skip;b.textContent='Не выбрано товаров: '+skip+'. Записать без них?';return}
+res.forEach(p=>{if(!p.store)return;if(!stores.includes(p.store)){stores.push(p.store);call('addStore',p.store)}
+const agg={},news=[],als=[],k='@'+sn(p.sheet);
 if(al.get(k)!==p.store)als.push([k,p.store,p.sheet]);
-p.rows.forEach(r=>{if(r.id==='+new'){if(r.c)news.push({name:cleanName(r.raw),cat:r.key.split('|')[0],c:r.c,key:r.key,raw:r.raw});return}
+p.rows.forEach(r=>{if(r.id==='+new'){if(r.c)news.push({name:cleanName(r.raw),cat:r.key.split('|')[0]||catOf(r.raw),c:r.c,key:r.key,raw:r.raw});return}
 if(!r.id)return;if(al.get(r.key)!==r.id)als.push([r.key,r.id,r.raw]);if(r.code&&al.get('#'+r.code)!==r.id)als.push(['#'+r.code,r.id,r.raw]);
 agg[r.id]=(agg[r.id]||0)+r.c});
+if(p.zero)absent(p).forEach(x=>agg[x.id]=0);
+if(p.stock){curStore=p.store;saveStore()}
 const rows=Object.keys(agg).filter(id=>agg[id]!==((sRow(p.store,id)||{}).qty||0)).map(id=>({id,c:agg[id]}));
 rows.forEach(({id,c})=>{const x=sRow(p.store,id);if(!x){const it=byId(id);sst.push({store:p.store,id,name:it?it.name:'',qty:c,given:c,sold:0,first:Date.now()});return}if(c<x.qty)x.sold+=x.qty-c;x.qty=c});
 als.forEach(a=>{al.set(a[0],a[1]);aliases.push([a[0],a[1]])});
