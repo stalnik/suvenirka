@@ -402,24 +402,27 @@ const sn=s=>String(s).toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]/
 const cellNum=v=>typeof v==='number'?v:typeof v==='string'&&/^\s*-?\d+([.,]\d+)?\s*$/.test(v)?parseFloat(v.replace(',','.')):null;
 const SECT=/^(открытки|значки|магниты|брелки|бирки|стикеры|стикерпаки|[её]лочные игрушки)$/i;
 function cleanName(raw){let s=String(raw).replace(/,?\s+красный трамвай\s*$/i,'').trim();const m=s.toLowerCase().replace(/ё/g,'е').match(TYPE_RE);if(m&&!/[(а-яё]/.test(s.charAt(m[0].length)))s=s.slice(m[0].length);s=s.replace(/["«»“”]/g,'').replace(/\s+/g,' ').trim();return s.charAt(0).toUpperCase()+s.slice(1)}
-// rows — массив строк листа; берётся последний блок, где заполнено «Стало»/«Осталось»
+// rows — массив строк листа; берётся последний блок, где заполнено «Стало»/«Осталось».
+// Последний блок без закрывающей даты («27.11.2026-») и без «Стало» — товар лежит сейчас: остаток = «Было» + «Приход»
 function parseSheet(rows,fileTime){
 const low=v=>typeof v==='string'?v.trim().toLowerCase():'';
 const heads=[];
 rows.forEach((r,i)=>{const L=(r||[]).map(low),was=L.indexOf('было'),now=L.findIndex(x=>x==='стало'||x==='осталось');
-if(was>=0&&now>=0)heads.push({i,was,now,code:L.indexOf('штрихкод'),title:(r||[]).map(x=>x==null?'':String(x)).find(x=>/\d\d?\.\d\d/.test(x))||''})});
+if(was>=0&&now>=0)heads.push({i,was,now,code:L.indexOf('штрихкод'),arr:L.indexOf('приход'),title:(r||[]).map(x=>x==null?'':String(x)).find(x=>/\d\d?\.\d\d/.test(x))||''})});
 let best=null;
 heads.forEach((h,k)=>{const end=k+1<heads.length?heads[k+1].i:rows.length,data=[];
 for(let i=h.i+1;i<end;i++){const r=rows[i]||[];let raw='';
-for(let j=0;j<r.length;j++){if(j===h.was||j===h.now||j===h.code)continue;if(typeof r[j]==='string'&&/[а-яa-z]{3}/i.test(r[j])){raw=r[j].replace(/\s+/g,' ').trim();break}}
+for(let j=0;j<r.length;j++){if(j===h.was||j===h.now||j===h.code||j===h.arr)continue;if(typeof r[j]==='string'&&/[а-яa-z]{3}/i.test(r[j])){raw=r[j].replace(/\s+/g,' ').trim();break}}
 if(!raw||SECT.test(raw)||/^итог/i.test(raw))continue;
 if(!r.some(v=>cellNum(v)!=null))continue;
-data.push({raw,code:h.code>=0&&r[h.code]!=null?String(r[h.code]).trim():'',was:cellNum(r[h.was]),now:cellNum(r[h.now])})}
-if(data.some(d=>d.now!=null&&!(d.now===0&&d.was==null)))best={h,data}});
+data.push({raw,code:h.code>=0&&r[h.code]!=null?String(r[h.code]).trim():'',was:cellNum(r[h.was]),now:cellNum(r[h.now]),arr:h.arr>=0?cellNum(r[h.arr])||0:0})}
+if(data.some(d=>d.now!=null&&!(d.now===0&&d.was==null)))best={h,data};
+else if(k===heads.length-1&&(!h.title||/[-–—]\s*$/.test(h.title))&&data.some(d=>d.was>0))best={h,data,open:true}});
 if(!best)return parseStock(rows,fileTime);
 const t=best.h.title,ds=t.match(/\d\d?\.\d\d?\.\d{2,4}/g)||[];let at=fileTime;
-if(ds.length&&!/-\s*$/.test(t)){const[d,m,y]=ds[ds.length-1].split('.').map(Number);at=new Date(y<100?2000+y:y,m-1,d,18).getTime()}
-return{label:t,at,rows:best.data.map(d=>({raw:d.raw,code:d.code,was:d.was,c:d.now!=null?Math.max(0,Math.round(d.now)):0}))}}
+if(ds.length&&!/[-–—]\s*$/.test(t)){const[d,m,y]=ds[ds.length-1].split('.').map(Number);at=new Date(y<100?2000+y:y,m-1,d,18).getTime()}
+const day=new Date(at).toLocaleDateString('ru-RU');
+return{label:(t?t+' · ':'')+(best.open?'лежит сейчас, ':'остаток ')+'на '+day,at,rows:best.data.map(d=>({raw:d.raw,code:d.code,was:d.was,c:Math.max(0,Math.round(((best.open?d.was:d.now)||0)+d.arr))}))}}
 // таблица остатков без «Было/Стало»: столбец «Количество», шапка может занимать несколько строк
 const QTY=/^(количество|кол-?\s?во|остаток|остатки|конечный остаток|в наличии|наличие)([\s,.(]|$)/;
 function parseStock(rows,fileTime){
@@ -468,8 +471,8 @@ openSheet(`<h2>Отчёт магазина</h2><div class="sub" id="isub">Выб
 $('#cx').onclick=close;
 $('#rf').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#isub').textContent='Читаю файл…';
 try{await loadLib('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js','XLSX');
-const wb=XLSX.read(await f.arrayBuffer()),res=[],al=new Map(aliases);
-wb.SheetNames.forEach(n=>{const p=parseSheet(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}),f.lastModified||Date.now());if(p&&p.rows.length){const src=/^(лист|sheet|tdsheet)[\s_]*\d*$/i.test(n.trim())?f.name.replace(/\.\w+$/,'').replace(/[\d().]+/g,' ').trim()||n:n;res.push(Object.assign(p,{sheet:src,store:guessStore(src,al)}))}});
+const wb=XLSX.read(await f.arrayBuffer()),res=[],al=new Map(aliases),md=+new Date(wb.Props&&wb.Props.ModifiedDate||0),ft=md>Date.UTC(2020,0)&&md<=Date.now()?md:f.lastModified||Date.now();
+wb.SheetNames.forEach(n=>{const p=parseSheet(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}),ft);if(p&&p.rows.length){const src=/^(лист|sheet|tdsheet)[\s_]*\d*$/i.test(n.trim())?f.name.replace(/\.\w+$/,'').replace(/[\d().]+/g,' ').trim()||n:n;res.push(Object.assign(p,{sheet:src,store:guessStore(src,al)}))}});
 if(!res.length)throw new Error('В файле нет столбцов «Было» и «Стало» / «Осталось» или «Количество»');
 reviewImport(res)}catch(er){$('#isub').textContent=er.message}}}
 function reviewImport(res){
@@ -479,6 +482,12 @@ res.forEach(p=>p.rows.forEach(r=>{r.key=nameKey(r.raw);const m=(p.stock?matchSto
 const opts=(r)=>{const top=(r.sc||[]).filter(x=>x[1]>0).slice(0,6).map(x=>x[0]),rest=items.filter(i=>!top.includes(i.id));
 const o=id=>{const i=byId(id);return `<option value="${esc(id)}"${id===r.id?' selected':''}>${esc(full(i))}</option>`};
 return `<option value="">— пропустить —</option><option value="+new"${r.id==='+new'?' selected':''}>＋ Новый товар «${esc(cleanName(r.raw))}»</option><option value="+grp"${r.id==='+grp'?' selected':''}>＋ Общий товар «${esc(grpName(r))}»</option>${top.length?`<optgroup label="Похожие">${top.map(o).join('')}</optgroup>`:''}${optsBy(rest,catOf(r.raw),r.id)}`};
+// цвета, которые уже лежат в магазине отдельно, переходят в общий товар (без двойного счёта)
+const inside=(p,ids)=>{const has=new Set(p.rows.map(r=>r.id));return ids.filter(x=>!has.has(x)).map(x=>sRow(p.store,x)).filter(x=>x&&x.qty>0)};
+const sumQ=l=>l.reduce((a,x)=>a+x.qty,0);
+const fold=(p,ids,gq,c)=>{let keep=Math.max(0,c-gq);inside(p,ids).forEach(x=>{const k=Math.min(x.qty,keep),sold=x.qty-k;keep-=k;
+if(sold){call('storeMove',p.store,x.id,'sold',sold,who);x.sold+=sold}
+if(k){call('storeMove',p.store,x.id,'return',k,who);call('change',x.id,'out',k,who)}x.qty=0})};
 const absent=p=>{const has=new Set(p.rows.map(r=>r.id));return sst.filter(x=>x.store===p.store&&x.qty>0&&!has.has(x.id))};
 const draw=si=>{const p=res[si],box=sh.querySelector(`[data-isl="${si}"]`);if(!p.store){box.innerHTML='<div class="sub">'+(p.stock?'Прочитано '+p.rows.length+' поз., '+p.rows.reduce((s,r)=>s+r.c,0)+' шт. Выберите магазин выше.':'Этот лист пропускается')+'</div>';return}
 const agg={};p.rows.forEach(r=>{if(r.id&&r.id[0]!=='+')agg[r.id]=(agg[r.id]||0)+r.c});
@@ -487,7 +496,7 @@ p.rows.forEach((r,ri)=>{const ask=r.how==='guess'||r.how==='manual';
 if(!ask&&!r.id)return;
 if(ask&&!r.id&&!r.c&&!r.was)return;
 if(!ask){if(shown.has(r.id))return;shown.add(r.id)}
-const c=r.id&&r.id[0]!=='+'?agg[r.id]:r.c,prev=r.id&&r.id[0]!=='+'?((sRow(p.store,r.id)||{}).qty||0):0,d=c-prev;
+const c=r.id&&r.id[0]!=='+'?agg[r.id]:r.c,prev=r.id&&r.id[0]!=='+'?((sRow(p.store,r.id)||{}).qty||0)+sumQ(inside(p,members(r.id))):0,d=c-prev;
 if(!ask&&!d){same++;return}
 const eff=!r.id?'<small>не загружается</small>':r.id[0]==='+'?`<small>${r.id==='+grp'?'общий':'новый'} · в магазине</small><b>${c}</b>`:d<0?`<b style="color:var(--red)">продано ${-d}</b><small>было ${prev} → ${c}</small>`:d>0?`<b>+${d}</b><small>было ${prev} → ${c}</small>`:`<small>без изменений (${c})</small>`;
 h+=ask?`<div class="dr"><span><span style="color:var(--amb)">${r.id?'Проверьте':'Не распознан'}:</span> ${esc(r.raw)}<select data-ir="${si}:${ri}" aria-label="Какой это товар">${opts(r)}</select>${r.id==='+grp'?`<details data-gr="${ri}"${r.open?' open':''}><summary><span>Входит: <span data-gn>${r.grp.length}</span></span></summary>${picker(catOf(r.raw),new Set(r.grp))}</details>`:''}</span><span class="col">${eff}</span></div>`
@@ -512,11 +521,12 @@ if(al.get(k)!==p.store)als.push([k,p.store,p.sheet]);
 p.rows.forEach(r=>{if(r.id==='+new'){if(r.c){news.push({name:cleanName(r.raw),cat:r.key.split('|')[0]||catOf(r.raw),c:r.c,key:r.key,raw:r.raw});if(r.code)als.push(['#'+r.code,r.key,r.raw])}return}
 if(r.id==='+grp'){const name=grpName(r),cat=catOf(r.raw),gk=nameKey(name,cat),ex=ali(al,gk)||(items.find(i=>nameKey(i.name,i.cat)===gk)||{}).id,to=ex||gk;
 r.grp.forEach(x=>als.push(['&'+x,to,name]));if(r.key!==gk)als.push([r.key,to,r.raw]);if(r.code)als.push(['#'+r.code,to,r.raw]);
-if(ex)agg[ex]=(agg[ex]||0)+r.c;else if(byKey[gk])byKey[gk].c+=r.c;else news.push(byKey[gk]={name,cat,c:r.c,key:gk,raw:name});return}
+if(ex)agg[ex]=(agg[ex]||0)+r.c;else if(byKey[gk]){byKey[gk].c+=r.c;byKey[gk].ids.push(...r.grp)}else news.push(byKey[gk]={name,cat,c:r.c,key:gk,raw:name,ids:[...r.grp]});return}
 if(!r.id)return;if(ali(al,r.key)!==r.id)als.push([r.key,r.id,r.raw]);if(r.code&&ali(al,'#'+r.code)!==r.id)als.push(['#'+r.code,r.id,r.raw]);
 agg[r.id]=(agg[r.id]||0)+r.c});
 if(p.zero)absent(p).forEach(x=>agg[x.id]=0);
 if(p.stock){curStore=p.store;saveStore()}
+Object.keys(agg).forEach(id=>fold(p,members(id),(sRow(p.store,id)||{}).qty||0,agg[id]));Object.keys(byKey).forEach(k=>fold(p,byKey[k].ids,0,byKey[k].c));
 const rows=Object.keys(agg).filter(id=>agg[id]!==((sRow(p.store,id)||{}).qty||0)).map(id=>({id,c:agg[id]}));
 rows.forEach(({id,c})=>{const x=sRow(p.store,id);if(!x){const it=byId(id);sst.push({store:p.store,id,name:it?it.name:'',qty:c,given:c,sold:0,first:Date.now()});return}if(c<x.qty)x.sold+=x.qty-c;x.qty=c});
 als.forEach(a=>{al.set(a[0],a[1]);aliases.push([a[0],a[1]])});
