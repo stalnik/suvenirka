@@ -597,33 +597,28 @@ const catDate=()=>new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'lo
 function catBuild(){
 const L=items.filter(i=>!members(i.id).length||i.qty>0).sort(byQty);
 const have=L.filter(i=>i.qty>0),none=L.filter(i=>i.qty<=0);
-return{have,none,pcs:have.reduce((s,i)=>s+i.qty,0)}}
-function catSec(t,list,z){
-if(!list.length)return '';
-let h=`<h2 class="cs">${t}<small> · ${list.length} поз.${z||!catO.qty?'':' · '+list.reduce((s,i)=>s+i.qty,0)+' шт.'}</small></h2>`,cur=null,open=false;
-for(const i of list){const c=i.cat||'Без категории';
+const list=catO.show==='have'?have:catO.show==='none'?none:L;
+return{list,have,none,pcs:have.reduce((s,i)=>s+i.qty,0)}}
+function catBody(list){
+let h='',cur=null,open=false;
+for(const i of list){const c=i.cat||'Без категории',z=i.qty<=0;
 if(c!==cur){if(open)h+='</div>';h+=`<div class="cc">${esc(c)}</div><div class="cg">`;cur=c;open=true}
 const p=catO.ph?phOf(i.id):'';
 h+=`<div class="cr${z?' z':''}">${catO.ph?(p?`<img src="${p}" alt="">`:'<i></i>'):''}<span>${esc(full(i))}</span>${catO.qty?`<b>${z?'нет':i.qty+' шт.'}</b>`:''}</div>`}
 return h+(open?'</div>':'')}
 function catRender(){
-const d=catBuild(),sh=catO.show;
-const body=(sh!=='none'?catSec('В наличии',d.have,false):'')+(sh!=='have'?catSec('Нет в наличии',d.none,true):'');
-$('#cdoc').innerHTML=`<h1>Наличие сувениров</h1><div class="cd">на ${catDate()} · в наличии ${d.have.length} поз., ${d.pcs} шт.${d.none.length?' · нет в наличии '+d.none.length+' поз.':''}</div>`+(body||'<p>Ничего нет</p>');
-document.querySelectorAll('#cat [data-cs]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cs===sh));
+const d=catBuild();
+$('#cdoc').innerHTML=`<h1>Наличие сувениров</h1><div class="cd">на ${catDate()} · в наличии ${d.have.length} поз., ${d.pcs} шт.${d.none.length?' · нет в наличии '+d.none.length+' поз.':''}</div>`+(d.list.length?catBody(d.list):'<p>Ничего нет</p>');
+document.querySelectorAll('#cat [data-cs]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cs===catO.show));
 $('#cPh').checked=catO.ph;$('#cQ').checked=catO.qty}
 function catText(){
-const d=catBuild();let t='Наличие сувениров на '+catDate()+'\n';
-const sec=(title,l,z)=>{if(!l.length)return;t+='\n'+title.toUpperCase()+'\n';let c=null;
-l.forEach(i=>{const k=i.cat||'Без категории';if(k!==c){t+='\n'+k+'\n';c=k}t+='• '+i.name+(z||!catO.qty?'':' — '+i.qty+' шт.')+'\n'})};
-if(catO.show!=='none')sec('В наличии',d.have,false);
-if(catO.show!=='have')sec('Нет в наличии',d.none,true);
+const d=catBuild();let t='Наличие сувениров на '+catDate()+'\n',c=null;
+d.list.forEach(i=>{const k=i.cat||'Без категории';if(k!==c){t+='\n'+k+'\n';c=k}
+t+='• '+i.name+(catO.qty||i.qty<=0?' — '+(i.qty>0?i.qty+' шт.':'нет'):'')+'\n'});
 return t}
 function catCsv(){
 const d=catBuild(),q=v=>'"'+String(v).replace(/"/g,'""')+'"',rows=[['Категория','Товар','Количество','Наличие']];
-const add=(l,t)=>l.forEach(i=>rows.push([i.cat||'Без категории',full(i),Math.max(0,i.qty),t]));
-if(catO.show!=='none')add(d.have,'в наличии');
-if(catO.show!=='have')add(d.none,'нет в наличии');
+d.list.forEach(i=>rows.push([i.cat||'Без категории',full(i),Math.max(0,i.qty),i.qty>0?'в наличии':'нет в наличии']));
 const blob=new Blob(['\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
 const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nalichie-'+new Date().toISOString().slice(0,10)+'.csv';
 document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
@@ -764,7 +759,7 @@ setInterval(()=>{if(!document.hidden&&!ov.classList.contains('on'))refresh()},60
 try{const c=JSON.parse(localStorage.getItem('data')||'null');if(c&&tok)apply(c)}catch(e){}
 netState();
 if(!tok)askPass();else{refresh();loadPh()}
-const VER='v11';{const v=document.createElement('p');v.className='note noprint';v.style.marginTop='8px';v.textContent='Версия '+VER;$('#foot').after(v)}
+const VER='v12';{const v=document.createElement('p');v.className='note noprint';v.style.marginTop='8px';v.textContent='Версия '+VER;$('#foot').after(v)}
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let upd=false;
 const go=()=>{if(upd&&!ov.classList.contains('on')){upd=false;location.reload()}};
 navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){upd=true;go()}});setInterval(go,3000);
