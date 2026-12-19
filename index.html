@@ -176,6 +176,8 @@ const toOrder=i=>Math.max(0,(i.target||Math.max(i.min*2,1))-i.qty);
 const fmt=t=>t?new Date(t).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
 const CATS=['Открытки','Значки','Магниты'],catRank=c=>{const i=CATS.indexOf(c);return i<0?CATS.length:i};
 const byCat=(a,b)=>catRank(a.cat)-catRank(b.cat)||(a.cat||'').localeCompare(b.cat||'','ru')||a.name.localeCompare(b.name,'ru');
+const byQ=f=>(a,b)=>catRank(a.cat)-catRank(b.cat)||(a.cat||'').localeCompare(b.cat||'','ru')||f(b)-f(a)||a.name.localeCompare(b.name,'ru');
+const byQty=byQ(i=>i.qty),byWh=byQ(i=>members(i.id).length?whQty(i.id):i.qty);
 const KIND={'Открытки':'Открытка','Значки':'Значок','Магниты':'Магнит','Брелки':'Брелок','Бирки':'Бирка','Ёлочные игрушки':'Ёлочная игрушка','Стикерпаки':'Стикерпак'};
 const kind=i=>i?KIND[i.cat]||i.cat||'':'';
 // «Значок Омич белый»; если вид уже есть в названии, не повторяется
@@ -281,7 +283,7 @@ function deliverLocal(st,list){list.forEach(([id,n])=>{const it=byId(id);if(it)i
 /* ---------- склад ---------- */
 function render(){
 regroup();
-const all=[...items].sort(byCat);
+const all=[...items].sort(byWh);
 const low=all.filter(isLow);
 $('#sum').innerHTML=view==='st'&&!labels?`<span>${stores.length} маг.</span><span>${sst.reduce((s,x)=>s+x.qty,0)} шт. в магазинах</span>`:`<span>${all.filter(i=>!members(i.id).length).length} позиций</span><span>${all.reduce((s,i)=>s+i.qty,0)} шт. на складе</span>`;
 document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
@@ -320,7 +322,7 @@ if(!curStore){$('#shead').innerHTML=top;$('#list').innerHTML=`<div class="empty"
 let rows=sst.filter(x=>x.store===curStore).map(x=>{const it=byId(x.id);x.cat=it&&it.cat||'Без категории';return x});
 const tot=rows.reduce((s,x)=>s+x.qty,0),rec=rows.filter(x=>needFor(curStore,x.id,x.qty)>0),recN=rec.reduce((s,x)=>s+needFor(curStore,x.id,x.qty),0);
 const cnt=rows.length;
-rows.sort(byCat);
+rows.sort(byQty);
 const scats=[...new Set(rows.map(x=>x.cat))];if(stCat!=='need'&&!scats.includes(stCat)||stCat==='need'&&!rec.length)stCat='all';
 if(stCat==='need')rows=rows.filter(x=>rec.includes(x));else if(stCat!=='all')rows=rows.filter(x=>x.cat===stCat);
 if(search)rows=rows.filter(x=>x.name.toLowerCase().includes(search));
@@ -366,7 +368,7 @@ $('#fd').onsubmit=e=>{e.preventDefault();const l=[...sh.querySelectorAll('[data-
 deliver(st,l);render();toast('Записано: '+l.reduce((s,x)=>s+x[1],0)+' шт. в «'+st+'»')};
 }
 function openCount(){
-const rows=sst.filter(x=>x.store===curStore).map(x=>{x.cat=(byId(x.id)||{}).cat||'Без категории';return x}).sort(byCat);let pc=null;
+const rows=sst.filter(x=>x.store===curStore).map(x=>{x.cat=(byId(x.id)||{}).cat||'Без категории';return x}).sort(byQty);let pc=null;
 if(!rows.length)return toast('В магазине пока ничего нет');
 openSheet(`<h2>Сверка: ${esc(curStore)}</h2><div class="sub">Посчитайте, сколько лежит сейчас. Разница запишется как продажи.</div><form id="fcn"><div class="dl">${rows.map(x=>(x.cat===pc?'':`<div class="cat">${esc(pc=x.cat)}</div>`)+`<label class="dr"><span>${esc(x.name)}<small>${x.cat==='Без категории'?'':esc(kind(x))+' · '}было ${x.qty}</small></span><input type="number" inputmode="numeric" min="0" data-id="${esc(x.id)}" value="${x.qty}"></label>`).join('')}</div><button class="in full" type="submit">Сохранить сверку</button><button class="full" type="button" id="cx">Отмена</button></form>`);
 $('#cx').onclick=close;
@@ -688,7 +690,7 @@ setInterval(()=>{if(!document.hidden&&!ov.classList.contains('on'))refresh()},60
 try{const c=JSON.parse(localStorage.getItem('data')||'null');if(c&&tok)apply(c)}catch(e){}
 netState();
 if(!tok)askPass();else{refresh();loadPh()}
-const VER='v9';{const v=document.createElement('p');v.className='note noprint';v.style.marginTop='8px';v.textContent='Версия '+VER;$('#foot').after(v)}
+const VER='v10';{const v=document.createElement('p');v.className='note noprint';v.style.marginTop='8px';v.textContent='Версия '+VER;$('#foot').after(v)}
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let upd=false;
 const go=()=>{if(upd&&!ov.classList.contains('on')){upd=false;location.reload()}};
 navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){upd=true;go()}});setInterval(go,3000);
