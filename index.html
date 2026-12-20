@@ -135,6 +135,12 @@ summary::after{content:'▼';font-size:12px;color:var(--mute)}details[open]>summ
 .lbl{border:1px dashed #999;border-radius:8px;padding:8px;text-align:center;break-inside:avoid;background:#fff;color:#000}
 .lbl svg{width:100%;height:auto;max-width:140px}
 .lbl b{display:block;font-size:13px;line-height:1.2;margin-top:4px}
+*{touch-action:manipulation}
+details.dup,details.grp{border:1px solid var(--line);border-radius:14px;padding:6px 12px 10px;margin-top:12px}
+details.dup{background:var(--ambbg);border-left:5px solid var(--amb)}
+details.grp{background:var(--bluebg);border-left:5px solid var(--blue)}
+.hh{position:sticky;top:0;z-index:2;background:var(--bg);margin:-16px 0 6px;padding:16px 0 6px}
+.log .un{min-height:32px;padding:2px 12px;font-size:13px;margin-top:4px}
 #cat{position:fixed;inset:0;z-index:50;background:#fff;color:#111;overflow:auto;display:none}
 #cat.on{display:block}
 #cat .ctb{position:sticky;top:0;z-index:2;background:#f2f0ec;padding:10px max(3vw,12px);display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid #ddd;font-size:14px}
@@ -164,7 +170,7 @@ summary::after{content:'▼';font-size:12px;color:var(--mute)}details[open]>summ
 </head>
 <body>
 <header class="top">
-<div class="hl"><h1>Сувенирка</h1><button id="catBtn">Наличие</button><button id="histBtn">История</button><button id="lblBtn">Наклейки</button></div>
+<div class="hl"><h1>Сувенирка</h1><button id="catBtn">Наличие</button><button id="histBtn">История</button><button id="lblBtn">QR</button></div>
 <div class="sum" id="sum">Загрузка…</div>
 <nav class="tabs"><button data-v="wh" aria-pressed="true">Склад</button><button data-v="st" aria-pressed="false">Магазины</button></nav>
 </header>
@@ -270,7 +276,7 @@ bindHead(id,()=>openGroup(id));$('#edit').onclick=()=>openEdit(id);
 if($('#gmv'))$('#gmv').onclick=()=>{moveQty(id,$('#gsel').value,i.qty);render();openGroup(id)}}
 
 /* ---------- связь с таблицей ---------- */
-function apply(d){if(!d)return;aliases=d.al||aliases;items=d.items;logs=d.log;appUrl=d.url;stores=d.stores||[];sst=d.sst||[];sales=d.sales||sales;fc=d.fc||fc;saveCache();render();
+function apply(d){if(!d)return;aliases=d.al||aliases;items=d.items;items.forEach(i=>{if(/добавлен из отч[её]та магазина/i.test(i.note||''))i.note=''});logs=d.log;appUrl=d.url;stores=d.stores||[];sst=d.sst||[];sales=d.sales||sales;fc=d.fc||fc;saveCache();render();
 if(startItem&&who){const id=startItem;startItem='';if(byId(id))openItem(id);else toast('Товар с этой наклейки не найден')}}
 function authFail(e){if(!e||String(e.message||'').indexOf('AUTH')<0)return false;tok='';try{localStorage.removeItem('tok')}catch(_){}askPass();return true}
 function askPass(){locked=true;
@@ -313,13 +319,13 @@ document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-presse
 $('#addBtn').textContent=view==='st'?'Отнёс товар':'+ Товар';
 $('#addBtn').hidden=labels||(view==='st'&&!stores.length);
 $('#shead').hidden=labels||view!=='st';$('#bar').hidden=view==='st'&&!labels&&!stores.length;
-const cats=[...new Set(all.map(i=>i.cat||'Без категории'))];
+const cats=[...new Set(all.map(i=>i.cat||'Без категории'))],chipCats=[...new Set((labels?all:all.filter(i=>!members(i.id).length)).map(i=>i.cat||'Без категории'))];
 $('#cats').innerHTML=cats.map(c=>`<option value="${esc(c)}">`).join('');
 if(view==='st'&&!labels)return renderStores();
-const ch=[['all','Все'],...(labels?[]:[['low','Заканчивается']]),...cats.map(c=>['c:'+c,c])];
+const ch=[['all','Все'],...chipCats.map(c=>['c:'+c,c]),...(labels?[]:[['low','Заканчивается']])];
 $('#chips').innerHTML=ch.map(([k,l])=>`<button class="chip" data-f="${esc(k)}" aria-pressed="${filt===k}">${esc(l)}</button>`).join('');
-let shown=all;
-if(filt==='low')shown=low;else if(filt.startsWith('c:'))shown=all.filter(i=>(i.cat||'Без категории')===filt.slice(2));
+let shown=labels?all:all.filter(i=>!members(i.id).length);
+if(filt==='low')shown=low;else if(filt.startsWith('c:'))shown=shown.filter(i=>(i.cat||'Без категории')===filt.slice(2));
 if(search)shown=shown.filter(i=>(i.name+' '+i.cat).toLowerCase().includes(search));
 if(labels)return renderLabels(shown);
 const buy=$('#buy');
@@ -703,8 +709,8 @@ const i=byId(id);if(!i)return;
 openSheet(`<div class="ih" style="grid-template-columns:minmax(0,1fr) auto;align-items:center;margin:0"><h2>Изменить карточку</h2><div class="ib"><button id="cx" aria-label="Назад к товару">←</button></div></div>
 <form id="fe">${itemForm(i)}<button class="in full" type="submit">Сохранить</button></form>
 <div class="phrow" style="margin-top:8px"><label class="btn" for="phf">${photos[id]?'Заменить фото':'📷 Добавить фото'}</label>${photos[id]?'<button id="phdel">Убрать фото</button>':''}</div><input type="file" id="phf" accept="image/&#42;" hidden>
-<details id="gd"${members(id).length?' open':''}><summary>Общий товар — сложить цвета</summary><div class="sub">Для магазинов, которые не делят товар по цветам. Здесь будет видно общее количество отмеченных товаров.</div><div id="gbox">${picker(i.cat||'',new Set(members(id)),id)}</div><button class="full" id="gsave">Сохранить состав</button></details>
-<details><summary>Это дубликат — объединить</summary><div class="sub">Остатки на складе и в магазинах, продажи и история перейдут в выбранный товар, а этот исчезнет.</div><select id="mg" aria-label="Главный товар"><option value="">— выберите главный товар —</option>${optsBy(items.filter(x=>x.id!==id),i.cat||'')}</select><button class="full" id="mgb">Объединить</button></details>
+<details class="dup"><summary>Это дубликат — объединить</summary><div class="sub">Остатки на складе и в магазинах, продажи и история перейдут в выбранный товар, а этот исчезнет.</div><select id="mg" aria-label="Главный товар"><option value="">— выберите главный товар —</option>${optsBy(items.filter(x=>x.id!==id),i.cat||'')}</select><button class="full" id="mgb">Объединить</button></details>
+<details class="grp" id="gd"${members(id).length?' open':''}><summary>Общий товар — сложить цвета</summary><div class="sub">Для магазинов, которые не делят товар по цветам. Здесь будет видно общее количество отмеченных товаров.</div><div id="gbox">${picker(i.cat||'',new Set(members(id)),id)}</div><button class="full" id="gsave">Сохранить состав</button></details>
 <button class="del full" id="del">Убрать товар совсем</button>`);
 $('#cx').onclick=()=>openItem(id);
 bindPhoto(id,()=>openEdit(id));bindPicker($('#gbox'));
@@ -717,8 +723,28 @@ $('#mgb').onclick=e=>{const to=$('#mg').value,b=e.currentTarget;if(!to)return to
 $('#del').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure){items=items.filter(x=>x.id!==id);sst=sst.filter(x=>x.id!==id);render();call('deleteItem',id,who);close();toast('Убрано: '+i.name)}else{b.dataset.sure=1;b.textContent='Точно убрать? Он исчезнет со склада и из магазинов. Нажмите ещё раз'}};
 }
 const kindTxt={in:'пришло',out:'взяли',count:'пересчёт',new:'новый товар',del:'убран',deliver:'отнесли',sold:'продано',return:'вернули на склад',scount:'сверка',merge:'объединён дубликат'};
-function logRow(l){const d=l.delta>0?'+'+l.delta:String(l.delta);return `<li><time>${fmt(l.at)}</time><span>${esc(byId(l.item)?full(Object.assign({},byId(l.item),{name:l.name})):l.name)} <small>${kindTxt[l.kind]||''}${l.store?' · '+esc(l.store):''}${l.who?' · '+esc(l.who):''}</small></span><span class="${l.delta>0?'d-in':'d-out'}">${d} → ${l.qty}</span></li>`}
-function openHist(){openSheet(`<h2>История</h2><div class="sub">Последние 150 движений · полностью — на листе «История»</div>${logs.length?`<ul class="log">${logs.map(logRow).join('')}</ul>`:'<p class="empty">Пока ничего</p>'}<button class="full" id="cx">Закрыть</button>`);$('#cx').onclick=close}
+function logRow(l,k,u){const d=l.delta>0?'+'+l.delta:String(l.delta);return `<li><time>${fmt(l.at)}</time><span>${esc(byId(l.item)?full(Object.assign({},byId(l.item),{name:l.name})):l.name)} <small>${kindTxt[l.kind]||''}${l.store?' · '+esc(l.store):''}${l.who?' · '+esc(l.who):''}</small>${u?undoBtn(l,k):''}</span><span class="${l.delta>0?'d-in':'d-out'}">${d} → ${l.qty}</span></li>`}
+let undone=new Set();try{undone=new Set(JSON.parse(localStorage.getItem('undone')||'[]'))}catch(e){}
+const logKey=l=>[l.at,l.item,l.kind,l.delta,l.store||''].join('|');
+function undoPlan(l){
+if(undone.has(logKey(l)))return 'done';
+const i=byId(l.item),n=Math.abs(l.delta);
+if(!i||!n||members(l.item).length)return '';
+if(['in','out','count'].includes(l.kind)&&!l.store)return l.delta>0&&i.qty<n?'':'wh';
+if(l.kind==='deliver'&&l.store&&l.delta>0){const r=sRow(l.store,l.item);return r&&r.qty>=n?'ret':''}
+if(l.kind==='return'&&l.store&&l.delta<0)return i.qty>=n?'dlv':'';
+return ''}
+function doUndo(k){
+const l=logs[k];if(!l)return;const p=undoPlan(l);if(!p||p==='done')return toast('Это действие уже нельзя отменить');
+const n=Math.abs(l.delta),i=byId(l.item);
+if(p==='wh')change(l.item,l.delta>0?'out':'in',n,false);
+else if(p==='ret'){const r=sRow(l.store,l.item);r.qty-=n;i.qty+=n;render();call('storeMove',l.store,l.item,'return',n,who)}
+else if(p==='dlv'){deliverLocal(l.store,[[l.item,n]]);render();call('deliver',l.store,[[l.item,n]],who)}
+undone.add(logKey(l));try{localStorage.setItem('undone',JSON.stringify([...undone].slice(-300)))}catch(e){}
+toast('Отменено: '+i.name);openHist()}
+function undoBtn(l,k){const p=undoPlan(l);return p==='done'?'<br><small>отменено</small>':p?`<br><button class="un" data-un="${k}">↶ Отменить</button>`:''}
+function openHist(){openSheet(`<div class="ih hh" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><h2>История</h2><div class="ib"><button id="cx" aria-label="Закрыть">✕</button></div></div><div class="sub">Последние 150 движений · полностью — на листе «История»</div>${logs.length?`<ul class="log">${logs.map((l,k)=>logRow(l,k,true)).join('')}</ul>`:'<p class="empty">Пока ничего</p>'}<button class="full" id="cx2">Закрыть</button>`);$('#cx').onclick=close;$('#cx2').onclick=close;
+sh.querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Точно отменить?';return}doUndo(+b.dataset.un)})}
 
 async function copyBuy(b){
 const txt='Докупить:\n'+items.filter(isLow).sort(byCat).map(i=>`• ${full(i)} — ${toOrder(i)} шт. (осталось ${i.qty})${i.note?' · '+i.note:''}`).join('\n');
@@ -729,7 +755,7 @@ try{await navigator.clipboard.writeText(txt);b.textContent='Скопирован
 function toList(){const y=$('#list').getBoundingClientRect().top+scrollY-$('#bar').offsetHeight-4;if(scrollY>y)scrollTo(0,y)}
 document.addEventListener('click',e=>{
 const t=e.target.closest('button');if(!t)return;
-if(t.dataset.v){view=t.dataset.v;labels=false;$('#lblBtn').textContent='Наклейки';if(view==='wh')$('#foot').textContent='Нажмите «📷 Скан» и наведите на QR-наклейку — откроется карточка товара.';render();return}
+if(t.dataset.v){view=t.dataset.v;labels=false;$('#lblBtn').textContent='QR';if(view==='wh')$('#foot').textContent='Нажмите «📷 Скан» и наведите на QR-наклейку — откроется карточка товара.';render();return}
 if(t.dataset.st){curStore=t.dataset.st;saveStore();render();return}
 if(t.dataset.sc){stCat=t.dataset.sc;render();toList();return}
 if(t.id==='buyT'){buyOpen=!buyOpen;render();return}
@@ -752,14 +778,14 @@ $('#histBtn').onclick=openHist;
 $('#catBtn').onclick=openCat;
 $('#scanBtn').onclick=scan;
 window.addEventListener('online',()=>{offline=false;refresh()});window.addEventListener('offline',netState);
-$('#lblBtn').onclick=()=>{labels=!labels;filt='all';if(!labels){$('#lblBtn').textContent='Наклейки';$('#foot').textContent='Нажмите «📷 Скан» и наведите на QR-наклейку — откроется карточка товара.'}render()};
+$('#lblBtn').onclick=()=>{labels=!labels;filt='all';if(!labels){$('#lblBtn').textContent='QR';$('#foot').textContent='Нажмите «📷 Скан» и наведите на QR-наклейку — откроется карточка товара.'}render()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();loadPh()}});
 setInterval(()=>{if(!document.hidden&&!ov.classList.contains('on'))refresh()},60000);
 
 try{const c=JSON.parse(localStorage.getItem('data')||'null');if(c&&tok)apply(c)}catch(e){}
 netState();
 if(!tok)askPass();else{refresh();loadPh()}
-const VER='v12';{const v=document.createElement('p');v.className='note noprint';v.style.marginTop='8px';v.textContent='Версия '+VER;$('#foot').after(v)}
+const VER='v13';{const v=document.createElement('p');v.className='note noprint';v.style.marginTop='8px';v.textContent='Версия '+VER;$('#foot').after(v)}
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let upd=false;
 const go=()=>{if(upd&&!ov.classList.contains('on')){upd=false;location.reload()}};
 navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){upd=true;go()}});setInterval(go,3000);
