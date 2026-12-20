@@ -310,9 +310,12 @@ if(undoable)toast(`${i.name}: ${prev} → ${q}`,()=>change(id,'count',prev,false
 function deliverLocal(st,list){list.forEach(([id,n])=>{const it=byId(id);if(it)it.qty=Math.max(0,it.qty-n);let r=sRow(st,id);if(!r){r={store:st,id,name:it?it.name:'',qty:0,given:0,sold:0,first:Date.now()};sst.push(r)}r.qty+=n;r.given+=n})}
 
 /* ---------- склад ---------- */
+let hold=null,holdT=0;
+function holdOrder(){if(!hold)hold=[...document.querySelectorAll('#list [data-d="in"]')].map(b=>b.dataset.id);clearTimeout(holdT);holdT=setTimeout(()=>{hold=null;render()},3000)}
 function render(){
 regroup();
-const all=[...items].sort(byWh);
+const ix=i=>{const k=hold?hold.indexOf(i.id):0;return k<0?1e9:k};
+const all=[...items].sort((a,b)=>(hold?ix(a)-ix(b):0)||byWh(a,b));
 const low=all.filter(isLow);
 $('#sum').innerHTML=view==='st'&&!labels?`<span>${stores.length} маг.</span><span>${sst.reduce((s,x)=>s+x.qty,0)} шт. в магазинах</span>`:`<span>${all.filter(i=>!members(i.id).length).length} позиций</span><span>${all.reduce((s,i)=>s+i.qty,0)} шт. на складе</span>`;
 document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
@@ -762,7 +765,7 @@ if(t.id==='buyT'){buyOpen=!buyOpen;render();return}
 if(t.dataset.sit){openStoreItem(t.dataset.sit);return}
 if(t.dataset.f){filt=t.dataset.f;render();toList();return}
 if(t.dataset.open){openItem(t.dataset.open);return}
-if(t.dataset.d){change(t.dataset.id,t.dataset.d,1);return}
+if(t.dataset.d){holdOrder();change(t.dataset.id,t.dataset.d,1);return}
 if(t.id==='addStore')openAddStore();
 if(t.id==='stCount')openCount();
 if(t.id==='stImport')openImport();
@@ -785,7 +788,7 @@ setInterval(()=>{if(!document.hidden&&!ov.classList.contains('on'))refresh()},60
 try{const c=JSON.parse(localStorage.getItem('data')||'null');if(c&&tok)apply(c)}catch(e){}
 netState();
 if(!tok)askPass();else{refresh();loadPh()}
-const VER='v13';{const v=document.createElement('p');v.className='note noprint';v.style.marginTop='8px';v.textContent='Версия '+VER;$('#foot').after(v)}
+const VER='v15';{const v=document.createElement('p');v.className='note noprint';v.style.marginTop='8px';v.textContent='Версия '+VER;$('#foot').after(v)}
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let upd=false;
 const go=()=>{if(upd&&!ov.classList.contains('on')){upd=false;location.reload()}};
 navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){upd=true;go()}});setInterval(go,3000);
