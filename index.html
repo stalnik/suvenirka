@@ -163,7 +163,7 @@ details.grp{background:var(--bluebg);border-left:5px solid var(--blue)}
 .cdoc .cr b{font-size:16px;white-space:nowrap}
 .cdoc .cr.z b{color:#b00020;font-weight:600}
 @media(max-width:560px){.cdoc .cg{grid-template-columns:1fr}}
-@media print{body.pcat>*:not(#cat){display:none!important}#cat{position:static!important;overflow:visible!important;display:block!important}#cat .ctb{display:none!important}.cdoc{padding:0;max-width:none}.cdoc .cg{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media print{body.pcat>*:not(#cat){display:none!important}#cat{position:static!important;overflow:visible!important;display:block!important}#cat .ctb{display:none!important}.cdoc{padding:12mm 14mm;max-width:none}.cdoc .cg{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media print{.top,.bar,.tools,.chips,.fab,.noprint{display:none!important}.wrap{padding:0;max-width:none}.labels{grid-template-columns:repeat(4,1fr)}}
 @media(prefers-reduced-motion:no-preference){.sh{animation:up .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.4}}}
 </style>
@@ -688,7 +688,7 @@ const blob=new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxml
 const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nalichie-'+new Date().toISOString().slice(0,10)+'.xlsx';
 document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 catch(e){catXlsxFlat()}}
-function catClose(){$('#cat').classList.remove('on');document.body.classList.remove('pcat')}
+function catClose(){$('#cat').classList.remove('on');document.body.classList.remove('pcat');const p=$('#pgs');if(p)p.remove()}
 function openCat(){
 if(!$('#cat')){const d=document.createElement('div');d.id='cat';
 d.innerHTML=`<div class="ctb"><button id="cBack">← Назад</button><span class="seg"><button data-cs="all">Всё</button><button data-cs="have">В наличии</button><button data-cs="none">Нет в наличии</button></span><label><input type="checkbox" id="cPh"> Фото</label><label><input type="checkbox" id="cQ"> Количество</label><button class="pr" id="cPrint">PDF / печать</button><button id="cCsv">Excel</button><button id="cCopy">Копировать текст</button></div><div class="cdoc" id="cdoc"></div>`;
@@ -700,7 +700,7 @@ $('#cBack').onclick=catClose;
 $('#cPrint').onclick=()=>window.print();
 $('#cCsv').onclick=catXlsx;
 $('#cCopy').onclick=()=>{const t=catText();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Список скопирован'),()=>toast('Не удалось скопировать'))}}
-catRender();$('#cat').classList.add('on');document.body.classList.add('pcat');$('#cat').scrollTop=0}
+catRender();$('#cat').classList.add('on');document.body.classList.add('pcat');if(!$('#pgs')){const p=document.createElement('style');p.id='pgs';p.textContent='@page{margin:0}';document.head.appendChild(p)}$('#cat').scrollTop=0}
 
 /* ---------- тост ---------- */
 let tt,undoFn;
