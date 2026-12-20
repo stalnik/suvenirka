@@ -740,7 +740,7 @@ openSheet(`<h2>Новый товар</h2>${stores.length?'<button class="full" i
 if(!$('#ng'))$('#f_name').focus();else $('#ng').onclick=openAddGroup;$('#cx').onclick=close;
 $('#fa').onsubmit=e=>{e.preventDefault();const o=readForm();if(!o.name)return;o.qty=num('#f_qty');close();toast('Добавляю: '+o.name);call('addItem',o,who)};
 }
-function cardHead(id,name,sub,edit){return `<div class="ih">${photos[id]?`<button class="pic" id="zoom" aria-label="Увеличить фото"><img src="${photos[id]}" alt=""></button>`:'<label class="pic" for="phf" aria-label="Добавить фото">📷</label><input type="file" id="phf" accept="image/&#42;" hidden>'}<div><h2>${esc(name)}</h2><div class="sub">${sub}</div></div><div class="ib">${edit?'<button id="edit" aria-label="Изменить карточку" title="Изменить карточку">✎</button>':''}<button id="cx" aria-label="Закрыть">✕</button></div></div>`}
+function cardHead(id,name,sub,edit){return `<div class="ih">${phOf(id)?`<button class="pic" id="zoom" aria-label="Увеличить фото"><img src="${phOf(id)}" alt=""></button>`:'<label class="pic" for="phf" aria-label="Добавить фото">📷</label><input type="file" id="phf" accept="image/&#42;" hidden>'}<div><h2>${esc(name)}</h2><div class="sub">${sub}</div></div><div class="ib">${edit?'<button id="edit" aria-label="Изменить карточку" title="Изменить карточку">✎</button>':''}<button id="cx" aria-label="Закрыть">✕</button></div></div>`}
 function bindPhoto(id,again){if($('#phf'))$('#phf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{setPh(id,await shrink(f));again()}catch(er){toast(er.message)}}}
 function bindHead(id,again){$('#cx').onclick=close;if($('#zoom'))$('#zoom').onclick=()=>$('#sh .ih').classList.toggle('zoom');bindPhoto(id,again)}
 function openItem(id){
@@ -769,11 +769,18 @@ openSheet(`<div class="ih" style="grid-template-columns:minmax(0,1fr) auto;align
 <form id="fe">${itemForm(i)}<button class="in full" type="submit">Сохранить</button></form>
 <div class="phrow" style="margin-top:8px"><label class="btn" for="phf">${photos[id]?'Заменить фото':'📷 Добавить фото'}</label>${photos[id]?'<button id="phdel">Убрать фото</button>':''}</div><input type="file" id="phf" accept="image/&#42;" hidden>
 <details class="dup"><summary>Это дубликат — объединить</summary><div class="sub">Остатки на складе и в магазинах, продажи и история перейдут в выбранный товар, а этот исчезнет.</div><select id="mg" aria-label="Главный товар"><option value="">— выберите главный товар —</option>${optsBy(items.filter(x=>x.id!==id),i.cat||'')}</select><button class="full" id="mgb">Объединить</button></details>
-<details class="grp" id="gd"${members(id).length?' open':''}><summary>Общий товар — сложить цвета</summary><div class="sub">Для магазинов, которые не делят товар по цветам. Здесь будет видно общее количество отмеченных товаров.</div><div id="gbox">${picker(i.cat||'',new Set(members(id)),id)}</div><button class="full" id="gsave">Сохранить состав</button></details>
+<details class="grp" id="gd"${members(id).length?' open':''}><summary>Общий товар — сложить цвета</summary><div class="sub">Для магазинов, которые не делят товар по цветам. Здесь будет видно общее количество отмеченных товаров.</div><label class="lab" for="gcat">Показывать товары</label><select id="gcat"><option value="">Все категории</option>${[...new Set(items.map(x=>x.cat||''))].filter(Boolean).sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select><div id="gbox"></div><button class="full" id="gsave">Сохранить состав</button></details>
+${members(id).length?`<details class="grp"><summary>Объединить с другим общим товаром</summary><div class="sub">Цвета и остатки в магазинах двух общих товаров сложатся в один, второй исчезнет.</div><select id="gm" aria-label="Другой общий товар"><option value="">— выберите общий товар —</option>${optsBy(items.filter(x=>x.id!==id&&members(x.id).length),i.cat||'')}</select><div class="row2"><button id="gmIn">Влить его сюда</button><button id="gmOut">Влить этот в него</button></div></details>`:''}${members(id).length&&!photos[id]?'<div class="sub" style="margin-top:8px">Своего фото нет — показывается фото любого из входящих товаров.</div>':''}
 <button class="del full" id="del">Убрать товар совсем</button>`);
 $('#cx').onclick=()=>openItem(id);
-bindPhoto(id,()=>openEdit(id));bindPicker($('#gbox'));
-$('#gsave').onclick=()=>{const now=picked($('#gbox')),old=members(id),l=now.filter(x=>!old.includes(x)).map(x=>['&'+x,id,i.name]).concat(old.filter(x=>!now.includes(x)).map(x=>['&'+x,'-',i.name]));if(!l.length)return openItem(id);if(!stores.length)return toast('Сначала добавьте магазин');
+bindPhoto(id,()=>openEdit(id));
+const gsel=new Set(members(id)),gcats=new Set(members(id).map(x=>(byId(x)||{}).cat||''));
+$('#gcat').value=gcats.size>1?'':(i.cat||'');
+const gdraw=()=>{$('#gbox').innerHTML=picker($('#gcat').value,gsel,id);bindPicker($('#gbox'),()=>$('#gbox').querySelectorAll('[data-pk]').forEach(e=>e.checked?gsel.add(e.dataset.pk):gsel.delete(e.dataset.pk)))};
+gdraw();$('#gcat').onchange=gdraw;
+const gmerge=(from,to,b)=>{if(!from||!to)return toast('Выберите общий товар');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Точно? Нажмите ещё раз';return}call('mergeItem',from,to,who);close();toast('Объединяю общие товары…')};
+if($('#gmIn')){$('#gmIn').onclick=e=>gmerge($('#gm').value,id,e.currentTarget);$('#gmOut').onclick=e=>gmerge(id,$('#gm').value,e.currentTarget)}
+$('#gsave').onclick=()=>{const now=[...gsel],old=members(id),l=now.filter(x=>!old.includes(x)).map(x=>['&'+x,id,i.name]).concat(old.filter(x=>!now.includes(x)).map(x=>['&'+x,'-',i.name]));if(!l.length)return openItem(id);if(!stores.length)return toast('Сначала добавьте магазин');
 if(now.length&&(i.min||i.target)){i.min=0;i.target=0;call('updateItem',id,{name:i.name,cat:i.cat,min:0,target:0,note:i.note})}
 setAlias(l);call('importReport',stores[0],[],l,0,who);render();openItem(id);toast('Состав сохранён')};
 if($('#phdel'))$('#phdel').onclick=()=>{setPh(id,'');openEdit(id)};
@@ -844,7 +851,7 @@ setInterval(()=>{if(!document.hidden&&!ov.classList.contains('on'))refresh()},60
 try{const c=JSON.parse(localStorage.getItem('data')||'null');if(c&&tok)apply(c)}catch(e){}
 netState();
 if(!tok)askPass();else{refresh();loadPh()}
-const VER='v17';{const v=document.createElement('p');v.className='note noprint';v.style.marginTop='8px';v.textContent='Версия '+VER;$('#foot').after(v)}
+const VER='v18';{const v=document.createElement('p');v.className='note noprint';v.style.marginTop='8px';v.textContent='Версия '+VER;$('#foot').after(v)}
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let upd=false;
 const go=()=>{if(upd&&!ov.classList.contains('on')){upd=false;location.reload()}};
 navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){upd=true;go()}});setInterval(go,3000);
