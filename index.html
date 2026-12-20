@@ -247,6 +247,7 @@ const ali=(al,k)=>{const v=al.get(k);if(byId(v))return v;const w=al.get(v);retur
 function regroup(){gMem=new Map();gOf=new Map();const al=new Map(aliases);
 items.forEach(i=>{const g=ali(al,'&'+i.id);if(g&&g!==i.id){gOf.set(i.id,g);gMem.set(g,(gMem.get(g)||[]).concat(i.id))}})}
 const members=id=>gMem.get(id)||[];
+const isG=x=>{x=typeof x==='string'?byId(x):x;return !!x&&(members(x.id).length>0||/\(все[^)]*\)\s*$/i.test(x.name||''))};
 const whQty=id=>[id,...members(id)].reduce((s,x)=>s+((byId(x)||{}).qty||0),0);
 // магазин не делит по цветам: цвет записывается в общий товар, если тот там есть
 const goesTo=(st,id)=>{const g=gOf.get(id);return g&&sRow(st,g)&&!((sRow(st,id)||{}).qty>0)?g:''};
@@ -332,18 +333,18 @@ regroup();
 const ix=i=>{const k=hold?hold.indexOf(i.id):0;return k<0?1e9:k};
 const all=[...items].sort((a,b)=>(hold?ix(a)-ix(b):0)||byWh(a,b));
 const low=all.filter(isLow);
-$('#sum').innerHTML=view==='st'&&!labels?`<span>${stores.length} маг.</span><span>${sst.reduce((s,x)=>s+x.qty,0)} шт. в магазинах</span>`:`<span>${all.filter(i=>!members(i.id).length).length} позиций</span><span>${all.reduce((s,i)=>s+i.qty,0)} шт. на складе</span>`;
+$('#sum').innerHTML=view==='st'&&!labels?`<span>${stores.length} маг.</span><span>${sst.reduce((s,x)=>s+x.qty,0)} шт. в магазинах</span>`:`<span>${all.filter(i=>!isG(i)).length} позиций</span><span>${all.reduce((s,i)=>s+i.qty,0)} шт. на складе</span>`;
 document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
 $('#addBtn').textContent=view==='st'?'Отнёс товар':'+ Товар';
 $('#addBtn').hidden=labels||(view==='st'&&!stores.length);
 $('#shead').hidden=labels||view!=='st';$('#bar').hidden=view==='st'&&!labels&&!stores.length;
-const cats=[...new Set(all.map(i=>i.cat||'Без категории'))],chipCats=[...new Set((labels?all:all.filter(i=>!members(i.id).length)).map(i=>i.cat||'Без категории'))];
+const cats=[...new Set(all.map(i=>i.cat||'Без категории'))],chipCats=[...new Set((labels?all:all.filter(i=>!isG(i))).map(i=>i.cat||'Без категории'))];
 $('#cats').innerHTML=cats.map(c=>`<option value="${esc(c)}">`).join('');
 if(view==='st'&&!labels)return renderStores();
-const ch=[['all','Все'],...chipCats.map(c=>['c:'+c,c]),...(labels||!all.some(i=>members(i.id).length)?[]:[['grp','Общие товары']]),...(labels?[]:[['low','Заканчивается']])];
+const ch=[['all','Все'],...chipCats.map(c=>['c:'+c,c]),...(labels||!all.some(i=>isG(i))?[]:[['grp','Общие товары']]),...(labels?[]:[['low','Заканчивается']])];
 $('#chips').innerHTML=ch.map(([k,l])=>`<button class="chip" data-f="${esc(k)}" aria-pressed="${filt===k}">${esc(l)}</button>`).join('');
-let shown=labels?all:all.filter(i=>!members(i.id).length);
-if(filt==='low')shown=low;else if(filt==='grp')shown=all.filter(i=>members(i.id).length);else if(filt.startsWith('c:'))shown=shown.filter(i=>(i.cat||'Без категории')===filt.slice(2));
+let shown=labels?all:all.filter(i=>!isG(i));
+if(filt==='low')shown=low;else if(filt==='grp')shown=all.filter(i=>isG(i));else if(filt.startsWith('c:'))shown=shown.filter(i=>(i.cat||'Без категории')===filt.slice(2));
 if(search)shown=shown.filter(i=>(i.name+' '+i.cat).toLowerCase().includes(search));
 if(labels)return renderLabels(shown);
 const buy=$('#buy');
@@ -354,7 +355,7 @@ if(!all.length){$('#list').innerHTML=`<div class="empty">Пока пусто. Н
 if(!shown.length){$('#list').innerHTML=`<div class="empty">Ничего не найдено</div>`;return}
 let h='',prev=null;
 for(const i of shown){const c=i.cat||'Без категории';if(c!==prev){h+=`<div class="cat">${esc(c)}</div>`;prev=c}
-if(members(i.id).length){h+=`<div class="it">${thumb(i.id,i.name,`data-open="${esc(i.id)}"`)}<button class="nm" data-open="${esc(i.id)}">${esc(i.name)}<small>${kind(i)?esc(kind(i))+' · ':''}сумма, видов: ${members(i.id).length}</small></button><div class="ctl"><span class="num">${whQty(i.id)}</span></div></div>`;continue}
+if(isG(i)){h+=`<div class="it">${thumb(i.id,i.name,`data-open="${esc(i.id)}"`)}<button class="nm" data-open="${esc(i.id)}">${esc(i.name)}<small>${kind(i)?esc(kind(i))+' · ':''}сумма, видов: ${members(i.id).length}</small></button><div class="ctl"><span class="num">${whQty(i.id)}</span></div></div>`;continue}
 h+=`<div class="it${isLow(i)?' low':''}">${thumb(i.id,i.name,`data-open="${esc(i.id)}"`)}<button class="nm" data-open="${esc(i.id)}">${esc(i.name)}${isLow(i)?`<span class="tag t-low">${i.qty?'мало':'нет'}</span>`:''}<small>${kind(i)?esc(kind(i))+' · ':''}мин. ${i.min}${i.note?' · '+esc(i.note):''}</small></button><div class="ctl"><button data-d="out" data-id="${esc(i.id)}" aria-label="Взять одну">−</button><span class="num">${i.qty}</span><button data-d="in" data-id="${esc(i.id)}" aria-label="Добавить одну">+</button></div></div>`}
 $('#list').innerHTML=h;
 }
@@ -425,7 +426,7 @@ close();if(!l.length)return toast('Ничего не изменилось');rend
 }
 function openStoreItem(id){
 const x=sRow(curStore,id);if(!x)return;const ms=members(id).map(byId).sort((a,b)=>b.qty-a.qty);const n=needFor(curStore,id,x.qty),it=byId(id);
-openSheet(`${cardHead(id,x.name,`${it&&kind(it)?esc(kind(it))+' · ':''}${esc(curStore)}${it?' · на складе '+whQty(id):''}<br>отнесено ${x.given} · продано ${x.sold}`,members(id).length>0)}<div class="qty"><b>${x.qty}</b><span>лежит в магазине</span></div>
+openSheet(`${cardHead(id,x.name,`${it&&kind(it)?esc(kind(it))+' · ':''}${esc(curStore)}${it?' · на складе '+whQty(id):''}<br>отнесено ${x.given} · продано ${x.sold}`,true)}<div class="qty"><b>${x.qty}</b><span>лежит в магазине</span></div>
 <div class="fc">Прогноз на месяц: ~<b>${r1(rateFor(curStore,id)*30)}</b> шт. · ${n?`рекомендуем пополнить: <b style="color:var(--red)">+${n}</b>`:'пополнять не нужно'}<div class="mon">Продажи: ${monLine(salesOf(curStore,id))}</div></div>${stepper()}
 ${ms.length?`<select id="scol" aria-label="Какой цвет отнёс или забрал" style="margin-bottom:8px">${ms.map(m=>`<option value="${esc(m.id)}">Отнёс / забрал: ${esc(m.name)} (склад ${m.qty})</option>`).join('')}</select>`:''}
 <div class="row2"><button class="out" id="ssold">Продано −</button><button class="in" id="sgive">Отнёс +</button></div>
@@ -619,7 +620,7 @@ tick()}
 const catO={show:'all',ph:true,qty:true};
 const catDate=()=>new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
 function catBuild(){
-const L=items.filter(i=>!members(i.id).length||i.qty>0).sort(byQty);
+const L=items.filter(i=>!isG(i)||i.qty>0).sort(byQty);
 const have=L.filter(i=>i.qty>0),none=L.filter(i=>i.qty<=0);
 const list=catO.show==='have'?have:catO.show==='none'?none:L;
 return{list,have,none,pcs:have.reduce((s,i)=>s+i.qty,0)}}
@@ -770,7 +771,7 @@ openSheet(`<div class="ih" style="grid-template-columns:minmax(0,1fr) auto;align
 <div class="phrow" style="margin-top:8px"><label class="btn" for="phf">${photos[id]?'Заменить фото':'📷 Добавить фото'}</label>${photos[id]?'<button id="phdel">Убрать фото</button>':''}</div><input type="file" id="phf" accept="image/&#42;" hidden>
 <details class="dup"><summary>Это дубликат — объединить</summary><div class="sub">Остатки на складе и в магазинах, продажи и история перейдут в выбранный товар, а этот исчезнет.</div><select id="mg" aria-label="Главный товар"><option value="">— выберите главный товар —</option>${optsBy(items.filter(x=>x.id!==id),i.cat||'')}</select><button class="full" id="mgb">Объединить</button></details>
 <details class="grp" id="gd"${members(id).length?' open':''}><summary>Общий товар — сложить цвета</summary><div class="sub">Для магазинов, которые не делят товар по цветам. Здесь будет видно общее количество отмеченных товаров.</div><label class="lab" for="gcat">Показывать товары</label><select id="gcat"><option value="">Все категории</option>${[...new Set(items.map(x=>x.cat||''))].filter(Boolean).sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select><div id="gbox"></div><button class="full" id="gsave">Сохранить состав</button></details>
-${members(id).length?`<details class="grp"><summary>Объединить с другим общим товаром</summary><div class="sub">Цвета и остатки в магазинах двух общих товаров сложатся в один, второй исчезнет.</div><select id="gm" aria-label="Другой общий товар"><option value="">— выберите общий товар —</option>${optsBy(items.filter(x=>x.id!==id&&members(x.id).length),i.cat||'')}</select><div class="row2"><button id="gmIn">Влить его сюда</button><button id="gmOut">Влить этот в него</button></div></details>`:''}${members(id).length&&!photos[id]?'<div class="sub" style="margin-top:8px">Своего фото нет — показывается фото любого из входящих товаров.</div>':''}
+${isG(id)?`<details class="grp"><summary>Объединить с другим общим товаром</summary><div class="sub">Цвета и остатки в магазинах двух общих товаров сложатся в один, второй исчезнет.</div><select id="gm" aria-label="Другой общий товар"><option value="">— выберите общий товар —</option>${optsBy(items.filter(x=>x.id!==id&&isG(x)),i.cat||'')}</select><div class="row2"><button id="gmIn">Влить его сюда</button><button id="gmOut">Влить этот в него</button></div></details>`:''}${isG(id)&&!photos[id]?'<div class="sub" style="margin-top:8px">Своего фото нет — показывается фото любого из входящих товаров.</div>':''}
 <button class="del full" id="del">Убрать товар совсем</button>`);
 $('#cx').onclick=()=>openItem(id);
 bindPhoto(id,()=>openEdit(id));
@@ -851,7 +852,7 @@ setInterval(()=>{if(!document.hidden&&!ov.classList.contains('on'))refresh()},60
 try{const c=JSON.parse(localStorage.getItem('data')||'null');if(c&&tok)apply(c)}catch(e){}
 netState();
 if(!tok)askPass();else{refresh();loadPh()}
-const VER='v19';{const v=document.createElement('p');v.className='note noprint';v.style.marginTop='8px';v.textContent='Версия '+VER;$('#foot').after(v)}
+const VER='v20';{const v=document.createElement('p');v.className='note noprint';v.style.marginTop='8px';v.textContent='Версия '+VER;$('#foot').after(v)}
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let upd=false;
 const go=()=>{if(upd&&!ov.classList.contains('on')){upd=false;location.reload()}};
 navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){upd=true;go()}});setInterval(go,3000);
