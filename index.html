@@ -25,7 +25,7 @@ input,select{width:100%;min-height:46px;border:1px solid var(--line);border-radi
 a{color:inherit}
 .top{background:var(--red);color:#fff;padding:16px max(5vw,16px) 14px}
 .top h1{margin:0;font-size:clamp(22px,6vw,34px);line-height:1.05;flex:1}
-.hl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hl{display:flex;align-items:center;gap:6px}
 .hl button{background:#ffffff2e;color:#fff;min-height:40px;padding:0 12px;font-size:14px;border-radius:99px}
 .bar{position:sticky;top:0;z-index:5;background:var(--bg);margin:0 -14px 4px;padding:8px 14px 2px}
 .sum{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px;font-weight:600}
@@ -135,42 +135,13 @@ summary::after{content:'▼';font-size:12px;color:var(--mute)}details[open]>summ
 .lbl{border:1px dashed #999;border-radius:8px;padding:8px;text-align:center;break-inside:avoid;background:#fff;color:#000}
 .lbl svg{width:100%;height:auto;max-width:140px}
 .lbl b{display:block;font-size:13px;line-height:1.2;margin-top:4px}
-*{touch-action:manipulation}
-details.dup,details.grp{border:1px solid var(--line);border-radius:14px;padding:6px 12px 10px;margin-top:12px}
-details.dup{background:var(--ambbg);border-left:5px solid var(--amb)}
-details.grp{background:var(--bluebg);border-left:5px solid var(--blue)}
-.hh{position:sticky;top:0;z-index:2;background:var(--bg);margin:-16px 0 6px;padding:16px 0 6px}
-.log .un{min-height:32px;padding:2px 12px;font-size:13px;margin-top:4px}
-#cat{position:fixed;inset:0;z-index:50;background:#fff;color:#111;overflow:auto;display:none}
-#cat.on{display:block}
-#cat .ctb{position:sticky;top:0;z-index:2;background:#f2f0ec;padding:10px max(3vw,12px);display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid #ddd;font-size:14px}
-#cat .ctb button{min-height:38px;padding:0 12px;border-radius:99px;border:1px solid #ccc;background:#fff;color:#111;font-size:14px}
-#cat .ctb .pr{background:#d8432f;color:#fff;border-color:#d8432f;font-weight:700}
-#cat .seg{display:inline-flex;gap:4px}
-#cat .seg button[aria-pressed=true]{background:#111;color:#fff;border-color:#111}
-#cat .ctb label{display:inline-flex;align-items:center;gap:6px}
-#cat .ctb input{width:20px;height:20px}
-.cdoc{max-width:860px;margin:0 auto;padding:16px max(3vw,14px) 40px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.cdoc h1{font-size:24px;margin:4px 0 2px}
-.cdoc .cd{color:#666;font-size:13px;margin-bottom:8px}
-.cdoc .cs{font-size:18px;margin:22px 0 4px;padding-bottom:4px;border-bottom:2px solid #d8432f;break-after:avoid}
-.cdoc .cs small{font-weight:400;color:#666;font-size:13px}
-.cdoc .cc{font-size:12px;font-weight:700;color:#555;margin:14px 0 4px;text-transform:uppercase;letter-spacing:.04em;break-after:avoid}
-.cdoc .cg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}
-.cdoc .cr{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid #e8e6e1;break-inside:avoid}
-.cdoc .cr img,.cdoc .cr i{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#eceae6;flex:none}
-.cdoc .cr span{flex:1;min-width:0;font-size:14px;line-height:1.25}
-.cdoc .cr b{font-size:16px;white-space:nowrap}
-.cdoc .cr.z b{color:#b00020;font-weight:600}
-@media(max-width:560px){.cdoc .cg{grid-template-columns:1fr}}
-@media print{body.pcat>*:not(#cat){display:none!important}#cat{position:static!important;overflow:visible!important;display:block!important}#cat .ctb{display:none!important}.cdoc{padding:0;max-width:none}.cdoc .cg{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media print{.top,.bar,.tools,.chips,.fab,.noprint{display:none!important}.wrap{padding:0;max-width:none}.labels{grid-template-columns:repeat(4,1fr)}}
 @media(prefers-reduced-motion:no-preference){.sh{animation:up .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.4}}}
 </style>
 </head>
 <body>
 <header class="top">
-<div class="hl"><h1>Сувенирка</h1><button id="catBtn">Наличие</button><button id="histBtn">История</button><button id="lblBtn">QR</button></div>
+<div class="hl"><h1>Сувенирка</h1><button id="histBtn">История</button><button id="lblBtn">Наклейки</button></div>
 <div class="sum" id="sum">Загрузка…</div>
 <nav class="tabs"><button data-v="wh" aria-pressed="true">Склад</button><button data-v="st" aria-pressed="false">Магазины</button></nav>
 </header>
@@ -276,7 +247,7 @@ bindHead(id,()=>openGroup(id));$('#edit').onclick=()=>openEdit(id);
 if($('#gmv'))$('#gmv').onclick=()=>{moveQty(id,$('#gsel').value,i.qty);render();openGroup(id)}}
 
 /* ---------- связь с таблицей ---------- */
-function apply(d){if(!d)return;aliases=d.al||aliases;items=d.items;items.forEach(i=>{if(/добавлен из отч[её]та магазина/i.test(i.note||''))i.note=''});logs=d.log;appUrl=d.url;stores=d.stores||[];sst=d.sst||[];sales=d.sales||sales;fc=d.fc||fc;saveCache();render();
+function apply(d){if(!d)return;aliases=d.al||aliases;items=d.items;logs=d.log;appUrl=d.url;stores=d.stores||[];sst=d.sst||[];sales=d.sales||sales;fc=d.fc||fc;saveCache();render();
 if(startItem&&who){const id=startItem;startItem='';if(byId(id))openItem(id);else toast('Товар с этой наклейки не найден')}}
 function authFail(e){if(!e||String(e.message||'').indexOf('AUTH')<0)return false;tok='';try{localStorage.removeItem('tok')}catch(_){}askPass();return true}
 function askPass(){locked=true;
@@ -310,25 +281,22 @@ if(undoable)toast(`${i.name}: ${prev} → ${q}`,()=>change(id,'count',prev,false
 function deliverLocal(st,list){list.forEach(([id,n])=>{const it=byId(id);if(it)it.qty=Math.max(0,it.qty-n);let r=sRow(st,id);if(!r){r={store:st,id,name:it?it.name:'',qty:0,given:0,sold:0,first:Date.now()};sst.push(r)}r.qty+=n;r.given+=n})}
 
 /* ---------- склад ---------- */
-let hold=null,holdT=0;
-function holdOrder(){if(!hold)hold=[...document.querySelectorAll('#list [data-d="in"]')].map(b=>b.dataset.id);clearTimeout(holdT);holdT=setTimeout(()=>{hold=null;render()},3000)}
 function render(){
 regroup();
-const ix=i=>{const k=hold?hold.indexOf(i.id):0;return k<0?1e9:k};
-const all=[...items].sort((a,b)=>(hold?ix(a)-ix(b):0)||byWh(a,b));
+const all=[...items].sort(byWh);
 const low=all.filter(isLow);
 $('#sum').innerHTML=view==='st'&&!labels?`<span>${stores.length} маг.</span><span>${sst.reduce((s,x)=>s+x.qty,0)} шт. в магазинах</span>`:`<span>${all.filter(i=>!members(i.id).length).length} позиций</span><span>${all.reduce((s,i)=>s+i.qty,0)} шт. на складе</span>`;
 document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
 $('#addBtn').textContent=view==='st'?'Отнёс товар':'+ Товар';
 $('#addBtn').hidden=labels||(view==='st'&&!stores.length);
 $('#shead').hidden=labels||view!=='st';$('#bar').hidden=view==='st'&&!labels&&!stores.length;
-const cats=[...new Set(all.map(i=>i.cat||'Без категории'))],chipCats=[...new Set((labels?all:all.filter(i=>!members(i.id).length)).map(i=>i.cat||'Без категории'))];
+const cats=[...new Set(all.map(i=>i.cat||'Без категории'))];
 $('#cats').innerHTML=cats.map(c=>`<option value="${esc(c)}">`).join('');
 if(view==='st'&&!labels)return renderStores();
-const ch=[['all','Все'],...chipCats.map(c=>['c:'+c,c]),...(labels?[]:[['low','Заканчивается']])];
+const ch=[['all','Все'],...(labels?[]:[['low','Заканчивается']]),...cats.map(c=>['c:'+c,c])];
 $('#chips').innerHTML=ch.map(([k,l])=>`<button class="chip" data-f="${esc(k)}" aria-pressed="${filt===k}">${esc(l)}</button>`).join('');
-let shown=labels?all:all.filter(i=>!members(i.id).length);
-if(filt==='low')shown=low;else if(filt.startsWith('c:'))shown=shown.filter(i=>(i.cat||'Без категории')===filt.slice(2));
+let shown=all;
+if(filt==='low')shown=low;else if(filt.startsWith('c:'))shown=all.filter(i=>(i.cat||'Без категории')===filt.slice(2));
 if(search)shown=shown.filter(i=>(i.name+' '+i.cat).toLowerCase().includes(search));
 if(labels)return renderLabels(shown);
 const buy=$('#buy');
@@ -600,51 +568,6 @@ if(txt){const id=idFrom(txt);if(byId(id)){end();if(navigator.vibrate)navigator.v
 setTimeout(tick,det?120:200)};
 tick()}
 
-/* ---------- наличие для заказа (PDF / Excel / текст) ---------- */
-const catO={show:'all',ph:true,qty:true};
-const catDate=()=>new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
-function catBuild(){
-const L=items.filter(i=>!members(i.id).length||i.qty>0).sort(byQty);
-const have=L.filter(i=>i.qty>0),none=L.filter(i=>i.qty<=0);
-const list=catO.show==='have'?have:catO.show==='none'?none:L;
-return{list,have,none,pcs:have.reduce((s,i)=>s+i.qty,0)}}
-function catBody(list){
-let h='',cur=null,open=false;
-for(const i of list){const c=i.cat||'Без категории',z=i.qty<=0;
-if(c!==cur){if(open)h+='</div>';h+=`<div class="cc">${esc(c)}</div><div class="cg">`;cur=c;open=true}
-const p=catO.ph?phOf(i.id):'';
-h+=`<div class="cr${z?' z':''}">${catO.ph?(p?`<img src="${p}" alt="">`:'<i></i>'):''}<span>${esc(full(i))}</span>${catO.qty?`<b>${z?'нет':i.qty+' шт.'}</b>`:''}</div>`}
-return h+(open?'</div>':'')}
-function catRender(){
-const d=catBuild();
-$('#cdoc').innerHTML=`<h1>Наличие сувениров</h1><div class="cd">на ${catDate()} · в наличии ${d.have.length} поз., ${d.pcs} шт.${d.none.length?' · нет в наличии '+d.none.length+' поз.':''}</div>`+(d.list.length?catBody(d.list):'<p>Ничего нет</p>');
-document.querySelectorAll('#cat [data-cs]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cs===catO.show));
-$('#cPh').checked=catO.ph;$('#cQ').checked=catO.qty}
-function catText(){
-const d=catBuild();let t='Наличие сувениров на '+catDate()+'\n',c=null;
-d.list.forEach(i=>{const k=i.cat||'Без категории';if(k!==c){t+='\n'+k+'\n';c=k}
-t+='• '+i.name+(catO.qty||i.qty<=0?' — '+(i.qty>0?i.qty+' шт.':'нет'):'')+'\n'});
-return t}
-function catCsv(){
-const d=catBuild(),q=v=>'"'+String(v).replace(/"/g,'""')+'"',rows=[['Категория','Товар','Количество','Наличие']];
-d.list.forEach(i=>rows.push([i.cat||'Без категории',full(i),Math.max(0,i.qty),i.qty>0?'в наличии':'нет в наличии']));
-const blob=new Blob(['\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
-const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nalichie-'+new Date().toISOString().slice(0,10)+'.csv';
-document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
-function catClose(){$('#cat').classList.remove('on');document.body.classList.remove('pcat')}
-function openCat(){
-if(!$('#cat')){const d=document.createElement('div');d.id='cat';
-d.innerHTML=`<div class="ctb"><button id="cBack">← Назад</button><span class="seg"><button data-cs="all">Всё</button><button data-cs="have">В наличии</button><button data-cs="none">Нет в наличии</button></span><label><input type="checkbox" id="cPh"> Фото</label><label><input type="checkbox" id="cQ"> Количество</label><button class="pr" id="cPrint">PDF / печать</button><button id="cCsv">Excel</button><button id="cCopy">Копировать текст</button></div><div class="cdoc" id="cdoc"></div>`;
-document.body.appendChild(d);
-d.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{catO.show=b.dataset.cs;catRender()});
-$('#cPh').onchange=e=>{catO.ph=e.target.checked;catRender()};
-$('#cQ').onchange=e=>{catO.qty=e.target.checked;catRender()};
-$('#cBack').onclick=catClose;
-$('#cPrint').onclick=()=>window.print();
-$('#cCsv').onclick=catCsv;
-$('#cCopy').onclick=()=>{const t=catText();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Список скопирован'),()=>toast('Не удалось скопировать'))}}
-catRender();$('#cat').classList.add('on');document.body.classList.add('pcat');$('#cat').scrollTop=0}
-
 /* ---------- тост ---------- */
 let tt,undoFn;
 function toast(m,fn){$('#tmsg').textContent=m;undoFn=fn;$('#undo').style.display=fn?'':'none';$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),5000)}
@@ -712,8 +635,8 @@ const i=byId(id);if(!i)return;
 openSheet(`<div class="ih" style="grid-template-columns:minmax(0,1fr) auto;align-items:center;margin:0"><h2>Изменить карточку</h2><div class="ib"><button id="cx" aria-label="Назад к товару">←</button></div></div>
 <form id="fe">${itemForm(i)}<button class="in full" type="submit">Сохранить</button></form>
 <div class="phrow" style="margin-top:8px"><label class="btn" for="phf">${photos[id]?'Заменить фото':'📷 Добавить фото'}</label>${photos[id]?'<button id="phdel">Убрать фото</button>':''}</div><input type="file" id="phf" accept="image/&#42;" hidden>
-<details class="dup"><summary>Это дубликат — объединить</summary><div class="sub">Остатки на складе и в магазинах, продажи и история перейдут в выбранный товар, а этот исчезнет.</div><select id="mg" aria-label="Главный товар"><option value="">— выберите главный товар —</option>${optsBy(items.filter(x=>x.id!==id),i.cat||'')}</select><button class="full" id="mgb">Объединить</button></details>
-<details class="grp" id="gd"${members(id).length?' open':''}><summary>Общий товар — сложить цвета</summary><div class="sub">Для магазинов, которые не делят товар по цветам. Здесь будет видно общее количество отмеченных товаров.</div><div id="gbox">${picker(i.cat||'',new Set(members(id)),id)}</div><button class="full" id="gsave">Сохранить состав</button></details>
+<details id="gd"${members(id).length?' open':''}><summary>Общий товар — сложить цвета</summary><div class="sub">Для магазинов, которые не делят товар по цветам. Здесь будет видно общее количество отмеченных товаров.</div><div id="gbox">${picker(i.cat||'',new Set(members(id)),id)}</div><button class="full" id="gsave">Сохранить состав</button></details>
+<details><summary>Это дубликат — объединить</summary><div class="sub">Остатки на складе и в магазинах, продажи и история перейдут в выбранный товар, а этот исчезнет.</div><select id="mg" aria-label="Главный товар"><option value="">— выберите главный товар —</option>${optsBy(items.filter(x=>x.id!==id),i.cat||'')}</select><button class="full" id="mgb">Объединить</button></details>
 <button class="del full" id="del">Убрать товар совсем</button>`);
 $('#cx').onclick=()=>openItem(id);
 bindPhoto(id,()=>openEdit(id));bindPicker($('#gbox'));
@@ -726,28 +649,8 @@ $('#mgb').onclick=e=>{const to=$('#mg').value,b=e.currentTarget;if(!to)return to
 $('#del').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure){items=items.filter(x=>x.id!==id);sst=sst.filter(x=>x.id!==id);render();call('deleteItem',id,who);close();toast('Убрано: '+i.name)}else{b.dataset.sure=1;b.textContent='Точно убрать? Он исчезнет со склада и из магазинов. Нажмите ещё раз'}};
 }
 const kindTxt={in:'пришло',out:'взяли',count:'пересчёт',new:'новый товар',del:'убран',deliver:'отнесли',sold:'продано',return:'вернули на склад',scount:'сверка',merge:'объединён дубликат'};
-function logRow(l,k,u){const d=l.delta>0?'+'+l.delta:String(l.delta);return `<li><time>${fmt(l.at)}</time><span>${esc(byId(l.item)?full(Object.assign({},byId(l.item),{name:l.name})):l.name)} <small>${kindTxt[l.kind]||''}${l.store?' · '+esc(l.store):''}${l.who?' · '+esc(l.who):''}</small>${u?undoBtn(l,k):''}</span><span class="${l.delta>0?'d-in':'d-out'}">${d} → ${l.qty}</span></li>`}
-let undone=new Set();try{undone=new Set(JSON.parse(localStorage.getItem('undone')||'[]'))}catch(e){}
-const logKey=l=>[l.at,l.item,l.kind,l.delta,l.store||''].join('|');
-function undoPlan(l){
-if(undone.has(logKey(l)))return 'done';
-const i=byId(l.item),n=Math.abs(l.delta);
-if(!i||!n||members(l.item).length)return '';
-if(['in','out','count'].includes(l.kind)&&!l.store)return l.delta>0&&i.qty<n?'':'wh';
-if(l.kind==='deliver'&&l.store&&l.delta>0){const r=sRow(l.store,l.item);return r&&r.qty>=n?'ret':''}
-if(l.kind==='return'&&l.store&&l.delta<0)return i.qty>=n?'dlv':'';
-return ''}
-function doUndo(k){
-const l=logs[k];if(!l)return;const p=undoPlan(l);if(!p||p==='done')return toast('Это действие уже нельзя отменить');
-const n=Math.abs(l.delta),i=byId(l.item);
-if(p==='wh')change(l.item,l.delta>0?'out':'in',n,false);
-else if(p==='ret'){const r=sRow(l.store,l.item);r.qty-=n;i.qty+=n;render();call('storeMove',l.store,l.item,'return',n,who)}
-else if(p==='dlv'){deliverLocal(l.store,[[l.item,n]]);render();call('deliver',l.store,[[l.item,n]],who)}
-undone.add(logKey(l));try{localStorage.setItem('undone',JSON.stringify([...undone].slice(-300)))}catch(e){}
-toast('Отменено: '+i.name);openHist()}
-function undoBtn(l,k){const p=undoPlan(l);return p==='done'?'<br><small>отменено</small>':p?`<br><button class="un" data-un="${k}">↶ Отменить</button>`:''}
-function openHist(){openSheet(`<div class="ih hh" style="grid-template-columns:minmax(0,1fr) auto;align-items:center"><h2>История</h2><div class="ib"><button id="cx" aria-label="Закрыть">✕</button></div></div><div class="sub">Последние 150 движений · полностью — на листе «История»</div>${logs.length?`<ul class="log">${logs.map((l,k)=>logRow(l,k,true)).join('')}</ul>`:'<p class="empty">Пока ничего</p>'}<button class="full" id="cx2">Закрыть</button>`);$('#cx').onclick=close;$('#cx2').onclick=close;
-sh.querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Точно отменить?';return}doUndo(+b.dataset.un)})}
+function logRow(l){const d=l.delta>0?'+'+l.delta:String(l.delta);return `<li><time>${fmt(l.at)}</time><span>${esc(byId(l.item)?full(Object.assign({},byId(l.item),{name:l.name})):l.name)} <small>${kindTxt[l.kind]||''}${l.store?' · '+esc(l.store):''}${l.who?' · '+esc(l.who):''}</small></span><span class="${l.delta>0?'d-in':'d-out'}">${d} → ${l.qty}</span></li>`}
+function openHist(){openSheet(`<h2>История</h2><div class="sub">Последние 150 движений · полностью — на листе «История»</div>${logs.length?`<ul class="log">${logs.map(logRow).join('')}</ul>`:'<p class="empty">Пока ничего</p>'}<button class="full" id="cx">Закрыть</button>`);$('#cx').onclick=close}
 
 async function copyBuy(b){
 const txt='Докупить:\n'+items.filter(isLow).sort(byCat).map(i=>`• ${full(i)} — ${toOrder(i)} шт. (осталось ${i.qty})${i.note?' · '+i.note:''}`).join('\n');
@@ -758,14 +661,14 @@ try{await navigator.clipboard.writeText(txt);b.textContent='Скопирован
 function toList(){const y=$('#list').getBoundingClientRect().top+scrollY-$('#bar').offsetHeight-4;if(scrollY>y)scrollTo(0,y)}
 document.addEventListener('click',e=>{
 const t=e.target.closest('button');if(!t)return;
-if(t.dataset.v){view=t.dataset.v;labels=false;$('#lblBtn').textContent='QR';if(view==='wh')$('#foot').textContent='Нажмите «📷 Скан» и наведите на QR-наклейку — откроется карточка товара.';render();return}
+if(t.dataset.v){view=t.dataset.v;labels=false;$('#lblBtn').textContent='Наклейки';if(view==='wh')$('#foot').textContent='Нажмите «📷 Скан» и наведите на QR-наклейку — откроется карточка товара.';render();return}
 if(t.dataset.st){curStore=t.dataset.st;saveStore();render();return}
 if(t.dataset.sc){stCat=t.dataset.sc;render();toList();return}
 if(t.id==='buyT'){buyOpen=!buyOpen;render();return}
 if(t.dataset.sit){openStoreItem(t.dataset.sit);return}
 if(t.dataset.f){filt=t.dataset.f;render();toList();return}
 if(t.dataset.open){openItem(t.dataset.open);return}
-if(t.dataset.d){holdOrder();change(t.dataset.id,t.dataset.d,1);return}
+if(t.dataset.d){change(t.dataset.id,t.dataset.d,1);return}
 if(t.id==='addStore')openAddStore();
 if(t.id==='stCount')openCount();
 if(t.id==='stImport')openImport();
@@ -778,17 +681,16 @@ document.addEventListener('change',e=>{if(e.target.id==='f_cat')otherKind(e.targ
 $('#q').oninput=e=>{search=e.target.value.trim().toLowerCase();render()};
 $('#addBtn').onclick=()=>view==='st'?openDeliver():openAdd();
 $('#histBtn').onclick=openHist;
-$('#catBtn').onclick=openCat;
 $('#scanBtn').onclick=scan;
 window.addEventListener('online',()=>{offline=false;refresh()});window.addEventListener('offline',netState);
-$('#lblBtn').onclick=()=>{labels=!labels;filt='all';if(!labels){$('#lblBtn').textContent='QR';$('#foot').textContent='Нажмите «📷 Скан» и наведите на QR-наклейку — откроется карточка товара.'}render()};
+$('#lblBtn').onclick=()=>{labels=!labels;filt='all';if(!labels){$('#lblBtn').textContent='Наклейки';$('#foot').textContent='Нажмите «📷 Скан» и наведите на QR-наклейку — откроется карточка товара.'}render()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();loadPh()}});
 setInterval(()=>{if(!document.hidden&&!ov.classList.contains('on'))refresh()},60000);
 
 try{const c=JSON.parse(localStorage.getItem('data')||'null');if(c&&tok)apply(c)}catch(e){}
 netState();
 if(!tok)askPass();else{refresh();loadPh()}
-const VER='v15';{const v=document.createElement('p');v.className='note noprint';v.style.marginTop='8px';v.textContent='Версия '+VER;$('#foot').after(v)}
+const VER='v10';{const v=document.createElement('p');v.className='note noprint';v.style.marginTop='8px';v.textContent='Версия '+VER;$('#foot').after(v)}
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let upd=false;
 const go=()=>{if(upd&&!ov.classList.contains('on')){upd=false;location.reload()}};
 navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){upd=true;go()}});setInterval(go,3000);
