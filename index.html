@@ -161,9 +161,10 @@ details.grp{background:var(--bluebg);border-left:5px solid var(--blue)}
 .cdoc .cr img,.cdoc .cr i{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#eceae6;flex:none}
 .cdoc .cr span{flex:1;min-width:0;font-size:14px;line-height:1.25}
 .cdoc .cr b{font-size:16px;white-space:nowrap}
+.pt{width:100%;border-collapse:collapse}.pt td{padding:0}.pt thead,.pt tfoot{display:none}
 .cdoc .cr.z b{color:#b00020;font-weight:600}
 @media(max-width:560px){.cdoc .cg{grid-template-columns:1fr}}
-@media print{body.pcat>*:not(#cat){display:none!important}#cat{position:static!important;overflow:visible!important;display:block!important}#cat .ctb{display:none!important}.cdoc{padding:12mm 14mm;max-width:none}.cdoc .cg{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media print{body.pcat>*:not(#cat){display:none!important}#cat{position:static!important;overflow:visible!important;display:block!important}#cat .ctb{display:none!important}.cdoc{padding:0 14mm;max-width:none}.pt thead{display:table-header-group}.pt tfoot{display:table-footer-group}.pt thead td,.pt tfoot td{height:12mm}.cdoc .cg{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media print{.top,.bar,.tools,.chips,.fab,.noprint{display:none!important}.wrap{padding:0;max-width:none}.labels{grid-template-columns:repeat(4,1fr)}}
 @media(prefers-reduced-motion:no-preference){.sh{animation:up .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.4}}}
 </style>
@@ -633,7 +634,7 @@ h+=`<div class="cr${z?' z':''}">${catO.ph?(p?`<img src="${p}" alt="">`:'<i></i>'
 return h+(open?'</div>':'')}
 function catRender(){
 const d=catBuild();
-$('#cdoc').innerHTML=`<h1>Наличие сувениров</h1><div class="cd">на ${catDate()} · в наличии ${d.have.length} поз., ${d.pcs} шт.${d.none.length?' · нет в наличии '+d.none.length+' поз.':''}</div>`+(d.list.length?catBody(d.list):'<p>Ничего нет</p>');
+$('#cdoc').innerHTML=`<table class="pt"><thead><tr><td></td></tr></thead><tbody><tr><td><h1>Наличие сувениров</h1><div class="cd">на ${catDate()} · в наличии ${d.have.length} поз., ${d.pcs} шт.${d.none.length?' · нет в наличии '+d.none.length+' поз.':''}</div>`+(d.list.length?catBody(d.list):'<p>Ничего нет</p>')+'</td></tr></tbody><tfoot><tr><td></td></tr></tfoot></table>';
 document.querySelectorAll('#cat [data-cs]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cs===catO.show));
 $('#cPh').checked=catO.ph;$('#cQ').checked=catO.qty}
 function catText(){
