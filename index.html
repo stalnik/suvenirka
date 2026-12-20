@@ -646,6 +646,16 @@ d.list.forEach(i=>rows.push([i.cat||'Без категории',full(i),Math.max
 const blob=new Blob(['\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
 const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nalichie-'+new Date().toISOString().slice(0,10)+'.csv';
 document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+async function catXlsx(){
+const d=catBuild(),rows=[['Категория','Товар','Количество','Наличие']];
+d.list.forEach(i=>rows.push([i.cat||'Без категории',full(i),Math.max(0,i.qty),i.qty>0?'в наличии':'нет в наличии']));
+try{await loadLib('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js','XLSX');
+const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:18},{wch:42},{wch:12},{wch:16}];
+const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Наличие');
+const blob=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nalichie-'+new Date().toISOString().slice(0,10)+'.xlsx';
+document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+catch(e){toast('Не удалось собрать Excel, сохраняю CSV');catCsv()}}
 function catClose(){$('#cat').classList.remove('on');document.body.classList.remove('pcat')}
 function openCat(){
 if(!$('#cat')){const d=document.createElement('div');d.id='cat';
@@ -656,7 +666,7 @@ $('#cPh').onchange=e=>{catO.ph=e.target.checked;catRender()};
 $('#cQ').onchange=e=>{catO.qty=e.target.checked;catRender()};
 $('#cBack').onclick=catClose;
 $('#cPrint').onclick=()=>window.print();
-$('#cCsv').onclick=catCsv;
+$('#cCsv').onclick=catXlsx;
 $('#cCopy').onclick=()=>{const t=catText();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Список скопирован'),()=>toast('Не удалось скопировать'))}}
 catRender();$('#cat').classList.add('on');document.body.classList.add('pcat');$('#cat').scrollTop=0}
 
@@ -803,7 +813,7 @@ setInterval(()=>{if(!document.hidden&&!ov.classList.contains('on'))refresh()},60
 try{const c=JSON.parse(localStorage.getItem('data')||'null');if(c&&tok)apply(c)}catch(e){}
 netState();
 if(!tok)askPass();else{refresh();loadPh()}
-const VER='v16';{const v=document.createElement('p');v.className='note noprint';v.style.marginTop='8px';v.textContent='Версия '+VER;$('#foot').after(v)}
+const VER='v17';{const v=document.createElement('p');v.className='note noprint';v.style.marginTop='8px';v.textContent='Версия '+VER;$('#foot').after(v)}
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let upd=false;
 const go=()=>{if(upd&&!ov.classList.contains('on')){upd=false;location.reload()}};
 navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){upd=true;go()}});setInterval(go,3000);
