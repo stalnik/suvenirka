@@ -646,7 +646,7 @@ d.list.forEach(i=>rows.push([i.cat||'Без категории',full(i),Math.max
 const blob=new Blob(['\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
 const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nalichie-'+new Date().toISOString().slice(0,10)+'.csv';
 document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
-async function catXlsx(){
+async function catXlsxFlat(){
 const d=catBuild(),rows=[['Категория','Товар','Количество','Наличие']];
 d.list.forEach(i=>rows.push([i.cat||'Без категории',full(i),Math.max(0,i.qty),i.qty>0?'в наличии':'нет в наличии']));
 try{await loadLib('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js','XLSX');
@@ -656,6 +656,37 @@ const blob=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'appli
 const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nalichie-'+new Date().toISOString().slice(0,10)+'.xlsx';
 document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 catch(e){toast('Не удалось собрать Excel, сохраняю CSV');catCsv()}}
+function catWorkbook(E,d){
+const ph=catO.ph,qt=catO.qty,per=3,cpg=(ph?1:0)+1+(qt?1:0);
+const wb=new E.Workbook(),ws=wb.addWorksheet('Наличие',{views:[{showGridLines:false}],pageSetup:{orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.4,right:.4,top:.5,bottom:.5,header:.2,footer:.2}}});
+const cols=[];for(let g=0;g<per;g++){if(g)cols.push({width:2});if(ph)cols.push({width:9});cols.push({width:30});if(qt)cols.push({width:10})}
+ws.columns=cols;const W=cols.length;let r=1;
+ws.mergeCells(r,1,r,W);ws.getCell(r,1).value='Наличие сувениров';ws.getCell(r,1).font={bold:true,size:18};ws.getRow(r).height=28;r++;
+ws.mergeCells(r,1,r,W);ws.getCell(r,1).value='на '+catDate()+' · в наличии '+d.have.length+' поз., '+d.pcs+' шт.'+(d.none.length?' · нет в наличии '+d.none.length+' поз.':'');ws.getCell(r,1).font={size:11,color:{argb:'FF666666'}};r+=2;
+const line={bottom:{style:'thin',color:{argb:'FFE0DDD6'}}};
+let cur=null,buf=[];
+const flushRows=()=>{
+for(let k=0;k<buf.length;k+=per){const row=r++;ws.getRow(row).height=ph?46:20;
+buf.slice(k,k+per).forEach((i,g)=>{
+let c=1+g*(cpg+1);const z=i.qty<=0;
+if(ph){ws.getCell(row,c).border=line;const p=phOf(i.id);const m=p&&/^data:image\/(\w+);/.exec(p);const ex=m?(m[1]==='jpg'?'jpeg':m[1]):'';
+if(['jpeg','png','gif'].includes(ex)){const id=wb.addImage({base64:p.split(',')[1],extension:ex});ws.addImage(id,{tl:{col:c-1+.12,row:row-1+.08},ext:{width:50,height:50},editAs:'oneCell'})}
+c++}
+const n=ws.getCell(row,c);n.value=full(i);n.alignment={vertical:'middle',wrapText:true};n.border=line;
+if(qt){const q=ws.getCell(row,c+1);q.value=z?'нет':i.qty;q.font={bold:true,size:13,color:{argb:z?'FFB00020':'FF111111'}};q.alignment={vertical:'middle',horizontal:'center'};q.border=line}
+})}
+buf=[]};
+for(const i of d.list){const c=i.cat||'Без категории';
+if(c!==cur){flushRows();cur=c;ws.mergeCells(r,1,r,W);const h=ws.getCell(r,1);h.value=c;h.font={bold:true,size:12};h.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF2F0EC'}};h.alignment={vertical:'middle'};ws.getRow(r).height=22;r++}
+buf.push(i)}
+flushRows();return wb}
+async function catXlsx(){
+try{await loadLib('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js','ExcelJS');
+const wb=catWorkbook(ExcelJS,catBuild());
+const blob=new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='nalichie-'+new Date().toISOString().slice(0,10)+'.xlsx';
+document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+catch(e){catXlsxFlat()}}
 function catClose(){$('#cat').classList.remove('on');document.body.classList.remove('pcat')}
 function openCat(){
 if(!$('#cat')){const d=document.createElement('div');d.id='cat';
